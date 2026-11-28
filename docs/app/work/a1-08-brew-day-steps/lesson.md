@@ -21,8 +21,9 @@ It is done when:
 
 The ticket's Deviations say why AC1 is recipe 1155 (1349 does not exist), why Chill and Measure OG
 have plain sources, and why the generator takes the OG and not the items. The ACs are proven by
-tests written after the review (`test-lesson.md`); in this lesson you check them by hand, in a
-scratch console and against your stack.
+tests written after the review (`test-lesson.md`); in this lesson you check them by hand against
+your stack, in steps 4 and 5. Steps 2 and 3 are checked with the build: nothing calls the new
+code until step 4.
 
 **How the pieces fit.**
 
@@ -41,8 +42,8 @@ typed data into steps. Neither touches the database or the clock, so the tests c
 with a string and compare lists. Every number is copied from the `process`; none is computed
 (C4).
 
-Measured 2026-11-28 with SDK 10.0.115, in a scratch console outside the repo with the fixture
-file, and on your stack; every output and error quoted below comes from those runs:
+Measured 2026-11-28 with SDK 10.0.115 (Claude ran the same design on the fixture file, outside
+the repo) and on your stack; every output and error quoted below comes from those runs:
 
 | Thing | Value | Note |
 |---|---|---|
@@ -55,6 +56,11 @@ file, and on your stack; every output and error quoted below comes from those ru
 | API tests today | 14 passed | |
 
 ## Steps
+
+*Changed 2026-11-28, at your request:* the scratch console is gone. Steps 2 and 3 are checked
+with the build; the generator's output is checked on your stack in step 4 (all 14 steps, AC1)
+and step 5 (AC2, AC3, AC4). The step numbers are the same; step 2's sub-steps are relettered
+2a to 2e, and your step 2 commit is kept.
 
 1. **Check where you are.**
 
@@ -74,7 +80,7 @@ file, and on your stack; every output and error quoted below comes from those ru
    - [Records, "Positional syntax for property and field definition"](https://learn.microsoft.com/dotnet/csharp/language-reference/builtin-types/record#positional-syntax-for-property-and-field-definition):
      that section only. You know this form from
      `CreateBatchRequest` and `BatchResponse` in `BatchEndpoints.cs`; the new part is that a
-     record can also have a body in curly braces, with members of its own (2f).
+     record can also have a body in curly braces, with members of its own (2e).
    - [Required properties, "Non-optional constructor parameters"](https://learn.microsoft.com/dotnet/standard/serialization/system-text-json/required-properties#non-optional-constructor-parameters):
      the two examples. This is the switch AC3 rests on.
    - [Respect nullable annotations](https://learn.microsoft.com/dotnet/standard/serialization/system-text-json/nullable-annotations):
@@ -84,23 +90,7 @@ file, and on your stack; every output and error quoted below comes from those ru
    - [How to use a JSON DOM, "Use `JsonDocument`"](https://learn.microsoft.com/dotnet/standard/serialization/system-text-json/use-dom#use-jsondocument):
      the first example only, to see the other way of reading JSON that 2a compares with.
 
-   **2a. Set up a scratch console to try things in.**
-
-   **Do:** outside the repo, for example in `~/scratch/a1-08-try`, run `dotnet new console`. In
-   its `.csproj`, add an `ItemGroup` holding one `Compile` element whose `Include` is the
-   absolute path of your new `BrewProcess.cs` (in double quotes; the space in
-   `AI Homebrew Assistant` is fine). In its `Program.cs`, a `using` for
-   `HomebrewApp.Features.Batches`, then two lines: read the fixture
-   `app/api.Tests/TestData/recipe-1155-process.json` (absolute path) with `File.ReadAllText`, and
-   `Console.WriteLine` what `BrewProcess.Read` returns for it. It will not build until 2f exists.
-
-   **Why:** the API has no caller for `Read` until step 4, and the tests come after the review.
-   A console that compiles the repo's file directly (not a copy) shows what your records hold
-   after every sub-step, with one `dotnet run`. It never goes into the repo.
-
-   No commit (nothing in the repo changed yet).
-
-   **2b. The water records.**
+   **2a. The water records.**
 
    **Do:** two positional records, the inner one first:
    - `ProcessSalt` with `Name` (`string`), `StrikeG` (`decimal`), `SpargeG` (`decimal`);
@@ -115,7 +105,7 @@ file, and on your stack; every output and error quoted below comes from those ru
      compiler checks every use of it in `Generate` (`process.Mash.Volumes.StrikeL`): a typo is a
      build error. With `JsonElement`, every key is a string spread through the generator, and a
      typo only shows when that line runs.
-   - A missing key. With records and the options from 2f, reading fails at once, with the path:
+   - A missing key. With records and the options from 2e, reading fails at once, with the path:
      *JSON deserialization for type 'MashVolumes' was missing required properties including:
      'strike_l'*, at `$.mash.volumes` (measured). With `JsonElement`, measured:
      *KeyNotFoundException: The given key was not present in the dictionary.*, with no path, so
@@ -123,7 +113,7 @@ file, and on your stack; every output and error quoted below comes from those ru
    - `JsonElement` is the better tool when you only pass JSON through, or read one value from a
      big document. Here every key is read, so records win.
 
-   The property names are the JSON keys in C# style: `StrikeG` for `strike_g`; 2f's naming
+   The property names are the JSON keys in C# style: `StrikeG` for `strike_g`; 2e's naming
    policy maps one to the other. `decimal` (not `double`), like your `Batch`'s numbers: 72.7
    stays exactly 72.7. The `process` has many keys you do not list (`aims_at`, `because`,
    `ingredient_id` …): the reader skips keys a record does not have (measured: the whole fixture
@@ -132,7 +122,7 @@ file, and on your stack; every output and error quoted below comes from those ru
    **Check yourself:** `dotnet build` in `app/`: no warnings. The records are unused, which is
    fine.
 
-   **2c. The mash records.**
+   **2b. The mash records.**
 
    **Do:** four records, inner ones first:
    - `MashVolumes` with `StrikeL`, `GristKg`, `SpargeL`, `PreboilL` (`decimal` each);
@@ -149,7 +139,7 @@ file, and on your stack; every output and error quoted below comes from those ru
 
    **Check yourself:** `dotnet build`: no warnings.
 
-   **2d. The boil records.**
+   **2c. The boil records.**
 
    **Do:** three records:
    - `BoilAddition` with `Name` (`string`), `G` (`decimal`), `AtMin` (`decimal`);
@@ -163,14 +153,14 @@ file, and on your stack; every output and error quoted below comes from those ru
 
    **Check yourself:** `dotnet build`: no warnings.
 
-   **2e. The fermentation records and the top record.**
+   **2d. The fermentation records and the top record.**
 
    **Do:** three records:
    - `PitchedYeast` with `Name` (`string`), `Amount` (`decimal`), `Unit` (`string`);
    - `ProcessFermentation` with `Pitch` (`List<PitchedYeast>`);
    - `BrewProcess` with `Water` (`ProcessWater`), `Mash` (`ProcessMash`), `Boil`
      (`ProcessBoil`), `Fermentation` (`ProcessFermentation`), and for now a semicolon at the end,
-     like the others (2f gives it a body).
+     like the others (2e gives it a body).
 
    **Why:** `BrewProcess` is the whole `process` as the brew-day row sees it. The names with
    `Process…` in front avoid plain `Water`, `Mash`, `Boil` as type names in the namespace: a type
@@ -179,7 +169,7 @@ file, and on your stack; every output and error quoted below comes from those ru
 
    **Check yourself:** `dotnet build`: no warnings.
 
-   **2f. The options and `Read`.**
+   **2e. The options and `Read`.**
 
    **Do:** replace `BrewProcess`'s closing semicolon with a body in curly braces, holding two
    members:
@@ -200,7 +190,7 @@ file, and on your stack; every output and error quoted below comes from those ru
    - `RespectRequiredConstructorParameters`: by default a positional record's missing key is
      filled with the type's default. Measured without it: the fixture minus `strike_l` reads
      fine, with `StrikeL = 0`. A checklist saying "heat 0 L of strike water" is exactly the
-     pipeline change the ticket wants noticed. With it: the `JsonException` from 2b.
+     pipeline change the ticket wants noticed. With it: the `JsonException` from 2a.
    - `RespectNullableAnnotations`: a key that is there but `null` where your record says
      `string`. Measured: *The constructor parameter 'Name' on type 'ProcessSalt' doesn't allow
      null values*, at `$.water.salts[0].name`. A `null` for a `decimal` fails even without it.
@@ -217,14 +207,10 @@ file, and on your stack; every output and error quoted below comes from those ru
    CS8603: Possible null reference return.* The hook builds with `-warnaserror`, so it would
    refuse the commit.
 
-   **Check yourself:** `dotnet run` in the scratch console prints, measured:
-   *BrewProcess { Water = ProcessWater { Salts = System.Collections.Generic.List`1[ProcessSalt]
-   }, Mash = ProcessMash { Volumes = MashVolumes { StrikeL = 11.1, GristKg = 3.7, SpargeL = 18.6,
-   PreboilL = 26 }, StrikeC = 72.7, …*. (A record prints its values, a list only its type name.)
-   Then break it on purpose: copy the fixture to `broken.json` in the scratch folder, delete the
-   `"strike_l": 11.1,` line from its `mash.volumes`, point `Program.cs` at it and run: *Unhandled
-   exception. System.Text.Json.JsonException: JSON deserialization for type 'MashVolumes' was
-   missing required properties including: 'strike_l'.* Point it back at the fixture.
+   **Check yourself:** `dotnet build`: no warnings. Then break it on purpose: remove the `?? throw
+   …` for a moment, and `dotnet build` shows *warning CS8603: Possible null reference return.*
+   (the hook's `-warnaserror` makes it an error). Put it back. `Read` has no caller yet: step 4
+   runs it on your stack, and step 5 shows its missing-key error.
 
    **Commit:** `git add app/api/Features/Batches/BrewProcess.cs`, message
    `Read the process into typed records`.
@@ -265,12 +251,7 @@ file, and on your stack; every output and error quoted below comes from those ru
 
    **Do:** `public static class BrewDaySteps` with one method,
    `public static List<BrewDayStep> Generate(BrewProcess process, decimal og)`. In the body, a
-   `List<BrewDayStep>` named `steps` set to `[]`, and `return steps;`. In the scratch console's
-   `.csproj`, add a second `Compile` element for `BrewDaySteps.cs`. In its `Program.cs`, replace
-   the print with: call `Generate` with the read process and `1.0402m`, then a `foreach` over the
-   result printing, on one line separated by spaces, each step's `Title`, `Source`, and
-   `JsonSerializer.Serialize(step.Planned, JsonSerializerOptions.Web)` (the outputs below are
-   quoted in that format).
+   `List<BrewDayStep>` named `steps` set to `[]`, and `return steps;`.
 
    **Why:** a **pure function**: everything it needs comes in as parameters, everything it does
    goes out as the return value. No database, no clock, no logging. The same input always gives
@@ -280,7 +261,8 @@ file, and on your stack; every output and error quoted below comes from those ru
    recipe without one before calling `Generate`. Each sub-step below adds to `steps` with
    `steps.Add(…)`, in §7's order, so the order in the file is the order on the checklist.
 
-   **Check yourself:** `dotnet build`; `dotnet run` in the scratch console prints nothing yet.
+   **Check yourself:** `dotnet build`: no warnings. Each sub-step below is checked the same way;
+   step 4 shows what the steps hold.
 
    **3c. The salt steps.**
 
@@ -298,11 +280,7 @@ file, and on your stack; every output and error quoted below comes from those ru
    **Watch out:** leaving out the `Count > 0` check. A recipe with no salts (an empty list, which
    the ticket says gives no steps) would get two salt steps with nothing to weigh.
 
-   **Check yourself:** `dotnet run` prints, measured:
-   *Strike water salts water.salts
-   [{"key":"gypsum","label":"gypsum","value":7.2,"unit":"g"},{"key":"calcium
-   chloride","label":"calcium chloride","value":0.3,"unit":"g"}]*, then the sparge line with
-   12.1 and 0.5.
+   **Check yourself:** `dotnet build`: no warnings.
 
    **3d. Heat strike water and mash in.**
 
@@ -318,10 +296,7 @@ file, and on your stack; every output and error quoted below comes from those ru
    source. One rule, used everywhere: a step from a list entry gets the entry's path (3e); a step
    from single values gets the first value's path.
 
-   **Check yourself:** the two new lines, measured: *Heat strike water mash.volumes.strike_l
-   [{"key":"strike_l","label":"Strike water","value":11.1,"unit":"L"},{"key":"strike_c","label":"Temperature","value":72.7,"unit":"°C"}]*
-   and *Mash in … "value":3.7,"unit":"kg"*. The `°` is `°` written as an escape by the web
-   options; Postgres stores and prints it as `°C` (measured).
+   **Check yourself:** `dotnet build`: no warnings.
 
    **3e. The mash steps and mash additions.**
 
@@ -341,9 +316,10 @@ file, and on your stack; every output and error quoted below comes from those ru
    (`saccharification rest`, `mash-out`): the pipeline names the rests, the generator does not
    rename them.
 
-   **Check yourself:** measured: *saccharification rest mash.steps[0]* with 66.5 and 60, then
-   *mash-out mash.steps[1]* with 77 and 10. No mash addition line: recipe 1155's list is empty,
-   and an empty list gives no steps, with no special code.
+   An empty list gives no steps, with no special code: the loop simply runs zero times. Recipe
+   1155's `mash.additions` is empty, so step 4 shows no mash addition.
+
+   **Check yourself:** `dotnet build`: no warnings.
 
    **3f. Sparge, pre-boil volume and boil.**
 
@@ -356,7 +332,7 @@ file, and on your stack; every output and error quoted below comes from those ru
    **Why:** the pre-boil volume is its own step because it is the moment to measure the kettle
    before the boil starts: a planned 26 L you compare against what you have (a1-10).
 
-   **Check yourself:** three new lines with 18.6, 26 and 60.
+   **Check yourself:** `dotnet build`: no warnings.
 
    **3g. The boil additions, longest first.**
 
@@ -376,10 +352,8 @@ file, and on your stack; every output and error quoted below comes from those ru
    B (60), C (15): it gives B `[0]`, A `[1]`, C `[2]`, numbering by the sorted order. B is
    `boil.additions[1]` in the `process`, so its source would point at A.
 
-   **Check yourself:** measured: *Add Columbus boil.additions[0]* with 18 and 60. Then copy the
-   fixture to `two-hops.json`, and in its `boil.additions` add a second addition **before**
-   Columbus: `name` `Cascade`, `g` 10, `at_min` 15. Run against it: *Add Columbus
-   boil.additions[1]* comes first, then *Add Cascade boil.additions[0]*.
+   **Check yourself:** `dotnet build`: no warnings. Step 5 checks the order on your stack, with a
+   recipe whose additions are in the wrong order.
 
    **3h. Whirlpool, chill, measure OG and pitch.**
 
@@ -397,10 +371,8 @@ file, and on your stack; every output and error quoted below comes from those ru
    Chill has no planned value: there is no chill target in the `process`, and the generator
    invents none (C4). SG (specific gravity) is the OG's unit, as on a hydrometer.
 
-   **Check yourself:** the scratch console prints 14 lines; compare them with AC1 in the ticket.
-   The last four, measured: *Whirlpool Citra boil.whirlpool[0]* (13 g), *Chill chill []*,
-   *Measure OG og* (1.0402, SG), *Pitch SafAle US-05 fermentation.pitch[0]* (16 g). `dotnet build`
-   in `app/`: no warnings; `dotnet test`: 14 passed (nothing calls `Generate` yet).
+   **Check yourself:** `dotnet build` in `app/`: no warnings; `dotnet test`: 14 passed (nothing
+   calls `Generate` yet).
 
    **Commit:** `git add app/api/Features/Batches/BrewDaySteps.cs`, message
    `Generate the brew-day steps`.
@@ -482,29 +454,60 @@ file, and on your stack; every output and error quoted below comes from those ru
    `curl -s -H 'Content-Type: application/json' -d '{"recipeId": 1155, "name": "Step check", "brewDate": "2026-12-05"}' http://localhost:5080/api/batches`
    answers 201 with the batch; note its `id`. Then, from the repo root:
    `docker exec -i supabase-db psql -X -U postgres -d postgres -c "select position, title, source, planned, step_date from app.batch_step where batch_id = <id> order by position"`
-   shows 14 rows, 0 to 13, every `step_date` 2026-12-05, and `planned` such as
+   shows 14 rows, every `step_date` 2026-12-05. This is AC1; compare each row with the table
+   (Claude's run of the same design on the fixture; `planned` shortened to key = value unit):
+
+   | position | title | source | planned |
+   |---|---|---|---|
+   | 0 | Strike water salts | `water.salts` | gypsum = 7.2 g, calcium chloride = 0.3 g |
+   | 1 | Sparge water salts | `water.salts` | gypsum = 12.1 g, calcium chloride = 0.5 g |
+   | 2 | Heat strike water | `mash.volumes.strike_l` | strike_l = 11.1 L, strike_c = 72.7 °C |
+   | 3 | Mash in | `mash.volumes.grist_kg` | grist_kg = 3.7 kg |
+   | 4 | saccharification rest | `mash.steps[0]` | temp_c = 66.5 °C, minutes = 60 min |
+   | 5 | mash-out | `mash.steps[1]` | temp_c = 77 °C, minutes = 10 min |
+   | 6 | Sparge | `mash.volumes.sparge_l` | sparge_l = 18.6 L |
+   | 7 | Pre-boil volume | `mash.volumes.preboil_l` | preboil_l = 26 L |
+   | 8 | Boil | `boil.boil_min` | boil_min = 60 min |
+   | 9 | Add Columbus | `boil.additions[0]` | g = 18 g, at_min = 60 min |
+   | 10 | Whirlpool Citra | `boil.whirlpool[0]` | g = 13 g |
+   | 11 | Chill | `chill` | none (`[]`) |
+   | 12 | Measure OG | `og` | og = 1.0402 SG |
+   | 13 | Pitch SafAle US-05 | `fermentation.pitch[0]` | amount = 16 g |
+
+   A `planned` cell looks like
    `[{"key": "strike_l", "unit": "L", "label": "Strike water", "value": 11.1}, …]` (Postgres
-   orders a `jsonb` object's keys its own way). Keep the batch for step 5.
+   orders a `jsonb` object's keys its own way, measured). Keep the batch for step 5.
 
    **Commit:** `git add app/api/Features/Batches/BatchEndpoints.cs`, message
    `Save the brew-day steps when a batch is created`.
 
-5. **Check AC3 and AC4 against the stack, then clean up.**
+5. **Check AC2, AC3 and AC4 against the stack, then clean up.**
 
    **Do:**
    - AC4: in the step 4 output, check that each source other than `chill` and `og` is a path
      that exists in recipe 1155's `process` (the fixture file has the same text).
-   - AC3: make a copy of recipe 1155 without `strike_l`, from the repo root:
+   - AC2: make a copy of recipe 1155 with a 15-minute Cascade addition put **before** Columbus
+     in `boil.additions`, from the repo root:
+     `docker exec -i supabase-db psql -X -U postgres -d postgres -c "insert into app.recipe (brief_id, style_id, batch_l, efficiency_pct, targets, og, fg, abv, ibu, srm, calc_version, process) select brief_id, style_id, batch_l, efficiency_pct, targets, og, fg, abv, ibu, srm, calc_version, jsonb_insert(process, '{boil,additions,0}', '{\"name\": \"Cascade\", \"g\": 10, \"at_min\": 15}') from app.recipe where id = 1155 returning id"`
+     (measured: it returns the new id, and the copy's additions are Cascade, then Columbus). POST
+     a batch with that `recipeId`, then select its steps as in step 4, adding
+     `and source like 'boil.additions%'`.
+   - AC3: make a copy of recipe 1155 without `strike_l`:
      `docker exec -i supabase-db psql -X -U postgres -d postgres -c "insert into app.recipe (brief_id, style_id, batch_l, efficiency_pct, targets, og, fg, abv, ibu, srm, calc_version, process) select brief_id, style_id, batch_l, efficiency_pct, targets, og, fg, abv, ibu, srm, calc_version, process #- '{mash,volumes,strike_l}' from app.recipe where id = 1155 returning id"`
      (measured: it inserts one row and returns its id). POST a batch with that `recipeId`.
-   - Clean up: `delete from app.batch where id = <the step 4 batch>` and
-     `delete from app.recipe where id = <the copy>`, each with the same `docker exec … psql -c`.
+   - Clean up: `delete from app.batch where id in (<the step 4 batch>, <the AC2 batch>)`, then
+     `delete from app.recipe where id in (<the AC2 copy>, <the AC3 copy>)`, each with the same
+     `docker exec … psql -c` (the batches first: a batch points at its recipe).
 
-   **Why:** the unit tests will prove AC3 on the pure function; this shows the whole path, from
-   the database to the 400 the UI will show. `#-` is Postgres's "this JSON without the key at
-   this path". Deleting the batch removes its items and steps too (`on delete cascade`).
+   **Why:** the unit tests will prove AC2 and AC3 on the pure function; this shows the whole
+   path, from the database to the rows and the 400 the UI will show. A copy of the recipe keeps
+   recipe 1155 itself untouched. `jsonb_insert` is Postgres's "this JSON with a new value put at
+   this path" (index 0 is the front of the list); `#-` is "this JSON without the key at this
+   path". Deleting the batch removes its items and steps too (`on delete cascade`).
 
-   **Check yourself:** the POST answers 400, `application/problem+json`, with a detail holding
+   **Check yourself:** AC2: two rows, *Add Columbus* `boil.additions[1]` first, then *Add
+   Cascade* `boil.additions[0]`: sorted longest first, each pointing at its own place in the
+   `process`. AC3: the POST answers 400, `application/problem+json`, with a detail holding
    `$.mash.volumes` and *missing required properties including: 'strike_l'*.
    `select count(*) from app.batch` is 0 again, and recipe 1155 is unchanged.
 
@@ -532,8 +535,8 @@ file, and on your stack; every output and error quoted below comes from those ru
 
 ## Before you ask for a review
 
-- [ ] AC1: the scratch console's 14 lines match the ticket's list, in order.
-- [ ] AC2: `two-hops.json` puts Columbus (60) before Cascade (15), each with its own index.
+- [ ] AC1: step 4's 14 rows match the table, in order.
+- [ ] AC2: the step 5 copy gives Columbus (60) before Cascade (15), each with its own index.
 - [ ] AC3: the stack answered 400 naming `$.mash.volumes` and `'strike_l'`.
 - [ ] AC4: the saved steps' sources exist in the `process`, apart from `chill` and `og`.
 - [ ] No number in `BrewDaySteps.cs` is computed: every `Value` is a record property or `og`.
