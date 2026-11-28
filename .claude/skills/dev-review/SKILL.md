@@ -43,7 +43,7 @@ critical test), **should-fix** (real but harmless now; the user decides), **note
 Only report what you checked in the code. No style opinions; readability findings (check 5)
 are about whether a reader can follow the logic, not formatting or naming taste.
 
-Commit `review.md` and `plan.md` (`Add review: <slug>`). Subagent mode: report `done`, with the must-fix and
+Commit `review.md` and `plan.md` (`add review: <slug>`). Subagent mode: report `done`, with the must-fix and
 should-fix items in Summary. Direct mode: show the table.
 
 A re-review after fixes checks only the earlier findings and the new commits, and appends a

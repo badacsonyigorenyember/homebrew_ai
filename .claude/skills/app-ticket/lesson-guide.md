@@ -105,7 +105,7 @@ renders as one paragraph (the user saw exactly that in a1-07's test lesson).
 4. **Check yourself:** a way to see it works (a command, a URL, what the screen shows).
 5. **Commit:** the paths to `git add` (explicit paths, never `-A` or `.`) and a one-line message,
    imperative, at most 60 characters ([`dev-flow/conventions.md`](../dev-flow/conventions.md)), for
-   example `Add the five placeholder pages`. The hook running green is the step's last check. A
+   example `add the five placeholder pages`. The hook running green is the step's last check. A
    step with nothing to commit says "No commit".
 
 A step that is only tooling (run a command, open a page) still gets its *Why*, in a sentence.

@@ -33,7 +33,7 @@ First read `.claude/skills/dev-flow/conventions.md`, then `plan.md` and `brief.m
 
 For review or verification findings: fix each one named, add or adjust a test that would have
 caught it, run the suite, record the fix as a deviation if it changes the plan, and commit
-(`Fix <what>`).
+(`fix <what>`).
 
 ## Rules
 

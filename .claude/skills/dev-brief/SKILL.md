@@ -26,7 +26,7 @@ First read `.claude/skills/dev-flow/conventions.md` and `PROJECT.md`.
 7. Hand over for approval:
    - subagent mode: report `needs-input` if there are open questions, otherwise
      `needs-approval`, with `Commit on approval: docs/work/<slug>/brief.md PROJECT.md —
-     Add brief: <slug>`.
+     add brief: <slug>`.
    - direct mode: show the brief's Goal, Requirements and Acceptance criteria, ask the open
      questions, and on approval set `Status: approved`, create the branch, and commit.
 

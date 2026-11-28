@@ -51,7 +51,7 @@ want now.
    `git switch main`, `git pull --ff-only`, `git switch -c <ticket-id>` (or `git switch` to it if
    it exists).
 3. Write `lesson.md` exactly as [`lesson-guide.md`](lesson-guide.md) describes.
-4. Set `Stage: implementing`. Commit `lesson.md` and `ticket.md`: `Add lesson for <short id>`.
+4. Set `Stage: implementing`. Commit `lesson.md` and `ticket.md`: `add lesson for <short id>`.
 5. Tell the user in a few lines what the lesson covers and that they can ask anything.
 
 ## Answer
@@ -81,7 +81,7 @@ Set `Stage: test-review`.
 2. Docs, before anything else: bring `app/README.md` up to date with what the ticket changed
    (how to run, configure or test the app; a0-02's rule: someone who has never seen the project
    can follow it), and any other doc the ticket made wrong (`docs/OPERATIONS.md`, SYSTEM.md).
-   Every fact is measured on this branch. Commit it on the branch as `Update docs for <ticket-id>`.
+   Every fact is measured on this branch. Commit it on the branch as `update docs for <ticket-id>`.
    The user may ask for this earlier; do it then, and here only check it is still true.
 3. Run every check fresh: `dotnet build` and `dotnet test` in `app/` when the API exists;
    `npm run lint`, `npm run typecheck`, `npm test -- --run` and `npm run build` in `app/web` when
@@ -93,13 +93,13 @@ Set `Stage: test-review`.
    left. If some of the user's work is still uncommitted, commit it on the branch: `git add`
    explicit paths only (never `-A` or `.`), one line, at most 60 characters, no body or trailer
    ([`dev-flow/conventions.md`](../dev-flow/conventions.md)).
-6. Records, in a second commit `Ship <ticket-id>`: `Stage: done` in `ticket.md`, then
+6. Records, in a second commit `ship <ticket-id>`: `Stage: done` in `ticket.md`, then
    `git mv docs/app/work/<ticket-id> docs/app/finished/<ticket-id>`; the ticket's row in
    `docs/app/README.md` (stage `done`, link to `finished/<ticket-id>/ticket.md`), a dated
    PROJECT.md §8 entry (what was delivered, linking `docs/app/finished/<ticket-id>/`), and a dated
    line in SYSTEM.md `## 12. Changes` if the ticket changed the plan.
 7. `git push -u origin <ticket-id>`, `git switch main`, `git pull --ff-only origin main`,
-   `git merge --no-ff <ticket-id> -m "Merge <ticket-id>"`, run the step 3 checks on `main`,
+   `git merge --no-ff <ticket-id> -m "merge <ticket-id>"`, run the step 3 checks on `main`,
    `git push origin main`, `git branch -d <ticket-id>`.
 8. Tell the user the ticket's new path, `docs/app/finished/<ticket-id>/`.
 9. If this was the last ticket of a milestone, tell the user the next milestone's tickets need a
