@@ -1,6 +1,6 @@
 # a1-08 · Brew-day step generator
 
-Stage: ready
+Stage: implementing
 Branch: `a1-08-brew-day-steps`
 Milestone: M1 · Requirements: F4.4, §7 Brew day row ([SYSTEM.md](../SYSTEM.md))
 Blocked by: a1-06
@@ -24,14 +24,17 @@ A new batch gets its brew-day checklist, generated from the recipe's saved `proc
   no steps, not an error.
 
 ## Acceptance criteria
-- **AC1** For recipe 1349's process (the test fixture's), the steps are, in order: strike water
-  salts, sparge water salts, heat 17.1 L strike water to 72.7 °C, mash in 5.7 kg, saccharification
-  rest 66.5 °C 60 min, mash-out 77 °C 10 min, sparge 14.6 L, pre-boil volume 26 L, boil 60 min,
-  Columbus 37 g at 60 min, whirlpool Citra 28 g, chill, measure OG, pitch SafAle US-05 23 g.
+- **AC1** For recipe 1155's process (the test fixture's), the steps are, in order: strike water
+  salts (gypsum 7.2 g, calcium chloride 0.3 g), sparge water salts (gypsum 12.1 g, calcium
+  chloride 0.5 g), heat 11.1 L strike water to 72.7 °C, mash in 3.7 kg, saccharification rest
+  66.5 °C 60 min, mash-out 77 °C 10 min, sparge 18.6 L, pre-boil volume 26 L, boil 60 min,
+  Columbus 18 g at 60 min, whirlpool Citra 13 g, chill, measure OG 1.0402, pitch SafAle US-05 16 g.
 - **AC2** Boil additions come longest first, whatever their order in the `process`.
-- **AC3** A process without `mash.volumes.strike_l` fails with that path in the message.
+- **AC3** A process without `mash.volumes.strike_l` fails with 400, and the message names the
+  missing key (`strike_l`) and where it is (`$.mash.volumes`).
 - **AC4** A created batch has its brew-day steps, and every step's source path points to a value
-  that exists in the batch's `process`.
+  that exists in the batch's `process`, except Chill (source `chill`) and Measure OG (source `og`),
+  which copy no `process` value.
 
 ## Tests
 Needed: unit tests on the pure function (the full process, empty lists, a missing key, boil order)
@@ -43,4 +46,17 @@ and one integration test that creating a batch saves its steps.
 
 ## Deviations
 
-None yet.
+- 2026-11-28 · AC1 named recipe 1349, which does not exist (found in a1-04: the stack has 93
+  recipes, ids 112–1489). The test fixture is recipe 1155's process, so AC1 now lists 1155's
+  values, measured from `app/api.Tests/TestData/recipe-1155-process.json`.
+- 2026-11-28 · Chill and Measure OG copy no `process` value, so their source is a plain name,
+  `chill` and `og`, and AC4 leaves them out (your choice). a1-10 finds the measure-OG step by
+  source `og`.
+- 2026-11-28 · AC3: System.Text.Json reports a missing key as the path of the object it belongs
+  in plus the key's name (measured: `$.mash.volumes` and *missing required properties including:
+  'strike_l'*). The 400 uses that report instead of a hand-built `mash.volumes.strike_l` (your
+  choice: one rule covers every key, instead of about 25 hand-written checks).
+- 2026-11-28 · The generator takes the process and the batch's OG, not the items: no brew-day
+  step reads an item (every name and amount is in the `process`). A recipe without an OG fails
+  batch creation with 400, like a missing key (none of the 53 recipes with a process has a null
+  OG, measured).
