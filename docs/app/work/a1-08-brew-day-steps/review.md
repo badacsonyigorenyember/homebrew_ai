@@ -122,3 +122,47 @@ Done well:
 - **T6 reads `planned` with the strict options**: removing `.Web` fails it, as it should.
 
 Verdict: fixes needed
+
+## Round 2 · 2026-11-29 · 61ed285
+
+Checks: `dotnet format --verify-no-changes` ok · `dotnet build -warnaserror` ok (0 warnings) ·
+`dotnet test` 20 passed, 0 failed · nothing of the ticket uncommitted.
+
+Round 1:
+
+| # | Status |
+|---|---|
+| 1 | fixed: the formatter passes; T6 is committed (95b7de4) |
+| 2 | fixed: T6 is in `BatchEndpointsTests`, and `BrewDayStepsTests` is a plain class again. Measured: with no `db/`, so no container, the five unit tests still pass |
+| 3 | fixed: `Assert.All` also checks `StepDate` |
+| 4 | fixed: T6 deletes its batch |
+| 5 | partly: `steps` in T3 and T4; T4's tuple still says `source` in lower case. Harmless, left to you. |
+
+| AC | Covered by | How checked |
+|---|---|---|
+| AC1 | T1, T2 | Breaks below: both fail |
+| AC2 | T4 | Break below: fails |
+| AC3 | T5 | Break below: fails |
+| AC4 | T1 (sources), T6 (saved) | Breaks below: both fail |
+
+Break-the-code check: on a fresh copy of `app/` and `db/` outside the repo, each file copied
+back after its break and compared with `cmp`; `git diff app/api/` empty.
+
+| Test | Broke | Failed? |
+|---|---|---|
+| T1 | pre-boil source `mash.volumes.pre_boil_volume` | yes, *Collections differ* |
+| T2 | sparge salts read `StrikeG` | yes, *Collections differ* |
+| T3 | `Salts.Count >= 0` | yes, *Collections differ* |
+| T4 | `.OrderByDescending(…)` removed | yes, *Collections differ* |
+| T5 | `RespectRequiredConstructorParameters = false` in `Read` | yes, *No exception was thrown* |
+| T6 | `, JsonSerializerOptions.Web` removed | yes, *missing required properties including: 'key', 'label', 'value', 'unit'* |
+| T6 | `StepDate = request.BrewDate?.AddDays(1)` | yes, *Assert.All() Failure: 14 out of 14 items* |
+
+No new findings.
+
+Done well:
+- **Each round 1 finding fixed where it was found**, with the move of T6 done whole: options,
+  usings and test together, and the unit test class back to plain.
+- **The break that slipped through last round is now caught**, on every one of the 14 steps.
+
+Verdict: ready to ship
