@@ -1,3 +1,6 @@
+using System.Text.Json;
+using System.Text.Json.Nodes;
+
 using DotNet.Testcontainers.Builders;
 
 using HomebrewApp.Features.Batches;
@@ -112,5 +115,17 @@ public class BrewDayStepsTests
             .Where(s => s.Source.StartsWith("boil.additions"))
             .Select(s => (s.Title, s.Source))
         );
+    }
+
+    [Fact]
+    public void Read_WithoutStrikeL_ThrowsNamingTheKeyAndItsPlace()
+    {
+        var node = JsonNode.Parse(s_process)!;
+        node["mash"]!["volumes"]!.AsObject().Remove("strike_l");
+
+        var exception = Assert.Throws<JsonException>(() => BrewProcess.Read(node.ToJsonString()));
+
+        Assert.Equal("$.mash.volumes", exception.Path);
+        Assert.Contains("'strike_l'", exception.Message);
     }
 }
