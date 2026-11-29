@@ -67,4 +67,25 @@ public class BrewDayStepsTests
         Assert.Equal(expected,
             steps.SelectMany(s => s.PlannedValues.Select(pv => (s.Title, pv.Key, pv.Value, pv.Unit))));
     }
+
+    [Fact]
+    public void Generate_EmptyLists_GiveNoSteps()
+    {
+        var process = BrewProcess.Read(s_process);
+        var empty = process with
+        {
+            Water = new ProcessWater([]),
+            Boil = process.Boil with { Additions = [], Whirlpool = [] },
+            Fermentation = new ProcessFermentation([])
+        };
+
+        var step = BrewDaySteps.Generate(empty, 1.0402m);
+
+        string[] expected =
+        [
+            "Heat strike water", "Mash in", "saccharification rest", "mash-out", "Sparge", "Pre-boil volume", "Boil",
+            "Chill", "Measure OG"
+        ];
+        Assert.Equal(expected, step.Select(s => s.Title));
+    }
 }
