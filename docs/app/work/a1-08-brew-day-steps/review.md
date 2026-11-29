@@ -33,3 +33,39 @@ Done well:
 - **A `try` around `Read` only, with `Generate` and the steps added inside the existing transaction**: one batch, its items and its steps are saved together or not at all.
 
 Verdict: fixes needed
+
+## Round 2 · 2026-11-29 · 98db173
+
+Checks: `dotnet build` ok (0 warnings) · `dotnet format --verify-no-changes` ok · `dotnet test`
+14 passed, 0 failed · nothing of the ticket uncommitted.
+
+Round 1:
+
+| # | Status |
+|---|---|
+| 1 | fixed: `ProcessBoil.Whirlpool` reads `boil.whirlpool` |
+| 2 | fixed: *Sparge water salts* follows *Strike water salts* |
+| 3 | fixed: source `mash.volumes.preboil_l` |
+| 4 | fixed: `Measure OG` |
+| 5 | fixed: `mashStep` |
+| 6 | partly: the empty lines are gone; `CreateBatchRequest` is still reformatted (one parameter per line). Harmless, left to you. |
+
+| AC | Met | How checked |
+|---|---|---|
+| AC1 | yes | On the stack, `POST /api/batches` for recipe 1155 → 201, batch with 14 `batch_step` rows, positions 0–13: Strike water salts, Sparge water salts, Heat strike water, Mash in, saccharification rest, mash-out, Sparge, Pre-boil volume, Boil, Add Columbus, Whirlpool Citra, Chill, Measure OG, Pitch SafAle US-05. Each has phase `brew_day`, `step_date` 2026-12-05, `actual` `{}`, not pinned, not ticked. Position 2's `planned`: `[{"key": "strike_l", "unit": "L", "label": "Strike water", "value": 11.1}, {"key": "strike_c", "unit": "°C", "label": "Temperature", "value": 72.7}]`. |
+| AC2 | yes | A copy of 1155 with Cascade (15 min) put before Columbus in `boil.additions`: position 9 *Add Columbus* `boil.additions[1]`, position 10 *Add Cascade* `boil.additions[0]`. |
+| AC3 | yes | A copy of 1155 without `strike_l`: 400, `application/problem+json`, detail *The recipe's process cannot be read at $.mash.volumes, JSON deserialization for type 'HomebrewApp.Features.Batches.MashVolumes' was missing required properties including: 'strike_l'.* |
+| AC4 | yes | Every saved source other than `chill` and `og` was looked up in the batch's own `process` with `#>`: none missing. The same query flags `mash.volumes.pre_boil_volume` and `fermentation.pitch[1]` as missing, so an empty result is real. |
+
+The two batches and two recipe copies were deleted afterwards: 0 batches, 0 steps, no recipe
+above id 1489.
+
+No new findings.
+
+Done well:
+- **Every round 1 finding fixed, the nice-to-haves too**, each in the place it was found, without
+  changes beyond them.
+- **The commits are green one by one**: the generator fix landed before the endpoint change that
+  depends on it.
+
+Verdict: ready for tests
