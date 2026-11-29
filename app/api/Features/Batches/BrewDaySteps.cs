@@ -99,8 +99,6 @@ public static class BrewDaySteps
                 $"fermentation.pitch[{index}]"));
         }
 
-
-
         return steps;
     }
 }

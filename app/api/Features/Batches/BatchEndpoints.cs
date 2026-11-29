@@ -18,12 +18,9 @@ public record BatchSummaryResponse(
     string Status);
 
 public record CreateBatchRequest(
-    [Required]
-    long? RecipeId,
-    [Required]
-    string? Name,
-    [Required]
-    DateOnly? BrewDate);
+    [Required] long? RecipeId,
+    [Required] string? Name,
+    [Required] DateOnly? BrewDate);
 
 public record BatchResponse(
     long Id,
