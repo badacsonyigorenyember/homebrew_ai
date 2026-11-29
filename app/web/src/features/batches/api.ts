@@ -54,6 +54,55 @@ export class ApiProblemError extends Error {
   }
 }
 
+export type PlannedValue = {
+  key: string;
+  label: string;
+  unit: string;
+  value: number;
+};
+
+export type BatchStep = {
+  id: number;
+  position: number;
+  title: string;
+  planned: PlannedValue[];
+  doneAt: string | null;
+};
+
+export type BatchItem = {
+  id: number;
+  sourceItemId: number | null;
+  ingredientId: number | null;
+  rawName: string;
+  usage: string;
+  percentage: number | null;
+  amount: number;
+  unit: string;
+};
+
+export type BatchItemGroup = {
+  fermentables: BatchItem[];
+  hops: BatchItem[];
+  yeast: BatchItem[];
+  extras: BatchItem[];
+};
+
+export type BatchDetail = {
+  id: number;
+  name: string;
+  styleCode: string;
+  styleName: string | null;
+  brewDate: string;
+  status: BatchStatus;
+  og: number | null;
+  fg: number | null;
+  abv: number | null;
+  ibu: number | null;
+  srm: number | null;
+  items: BatchItemGroup;
+  steps: BatchStep[];
+};
+
 async function fetchBatches(): Promise<BatchSummary[]> {
   const response = await fetch('/api/batches');
 
@@ -92,6 +141,20 @@ async function createBatch(request: CreateBatchRequest): Promise<CreatedBatch> {
   return response.json();
 }
 
+async function fetchBatch(id: number): Promise<BatchDetail | null> {
+  const response = await fetch(`/api/batchs/${id}`);
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error(response.statusText);
+  }
+
+  return response.json();
+}
+
 export function useBatches() {
   return useQuery({
     queryKey: ['batches'],
@@ -112,5 +175,12 @@ export function useCreateBatch() {
   return useMutation({
     mutationFn: createBatch,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['batches'] }),
+  });
+}
+
+export function useBatch(id: number) {
+  return useQuery({
+    queryKey: ['batches', id],
+    queryFn: () => fetchBatch(id),
   });
 }
