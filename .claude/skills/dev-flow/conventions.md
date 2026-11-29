@@ -36,8 +36,9 @@ Do not invoke those, and ignore "REQUIRED SUB-SKILL" or similar directives insid
 
 ## Commits
 
-- One logical section per commit. Message: a single imperative line, at most 60 characters.
-  **No body and no trailer lines (no `Co-Authored-By`).** Example: `Add hop loader with tests`.
+- One logical section per commit. Message: a single imperative line, at most 60 characters,
+  **starting with a lower-case letter**, merge commits included.
+  **No body and no trailer lines (no `Co-Authored-By`).** Example: `add hop loader with tests`.
 - Stage explicit paths only (`git add <path> ...`). Never `git add -A` or `git add .`: the
   checkout often has unrelated changes from the user.
 - Files that belong to this work: everything in `docs/work/<slug>/`, the paths in the plan's

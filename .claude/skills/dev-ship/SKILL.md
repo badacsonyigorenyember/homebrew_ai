@@ -23,10 +23,10 @@ First read `.claude/skills/dev-flow/conventions.md` and `docs/work/<slug>/verifi
 ## Steps
 
 1. Set `Stage: shipped` in `plan.md`, add the PROJECT.md §8 entry (what was delivered, linking
-   `docs/work/<slug>/`) and update the status columns. Commit: `Ship <slug>`.
+   `docs/work/<slug>/`) and update the status columns. Commit: `ship <slug>`.
 2. `git push -u origin <slug>`
 3. `git switch main` and `git pull --ff-only origin main`
-4. `git merge --no-ff <slug> -m "Merge <slug>"`
+4. `git merge --no-ff <slug> -m "merge <slug>"`
 5. Run the regression suite on `main`. If it fails, do not push: report `blocked`, showing the
    failure. The merge is still local and can be undone with `git reset --keep ORIG_HEAD`, but
    only when the user says so.

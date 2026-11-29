@@ -1,5 +1,6 @@
 using System.Net;
 using System.Net.Http.Json;
+using System.Text.Json;
 
 using HomebrewApp.Data;
 using HomebrewApp.Features.Batches;
@@ -16,6 +17,12 @@ namespace HomebrewApp.Tests.Features.Batches;
 [Collection(nameof(ApiCollection))]
 public class BatchEndpointsTests(ApiFactory factory)
 {
+    private static readonly JsonSerializerOptions s_plannedOptions = new JsonSerializerOptions
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        RespectRequiredConstructorParameters = true
+    };
+
     [Fact]
     public async Task CreateBatch_TwiceOnEmptyTable_NumbersOneAndTwo()
     {
@@ -242,5 +249,55 @@ public class BatchEndpointsTests(ApiFactory factory)
         Assert.Contains(createContent.Id, listResponse.Select(b => b.Id));
 
         await context.Batches.Where(b => b.Id == createContent.Id).ExecuteDeleteAsync();
+    }
+
+    [Fact]
+    public async Task CreateBatch_FromRecipe_SavesItsBrewDaySteps()
+    {
+        long recipeId;
+        string process;
+        decimal og;
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var recipe = await context.Recipes.SingleAsync(r => r.Process != null);
+            recipeId = recipe.Id;
+            process = recipe.Process!;
+            og = recipe.OG!.Value;
+        }
+
+        var client = factory.CreateClient();
+        var response = await client.PostAsJsonAsync("/api/batches",
+            new CreateBatchRequest(recipeId, "Test name 1", new DateOnly(2026, 11, 29)));
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var batchResponse = await response.Content.ReadFromJsonAsync<BatchResponse>();
+        Assert.NotNull(batchResponse);
+
+        var expected = BrewDaySteps.Generate(BrewProcess.Read(process), og);
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            var steps = await context.BatchSteps.Where(s => s.BatchId == batchResponse.Id)
+                .OrderBy(s => s.Position)
+                .ToListAsync();
+
+            Assert.Equal(expected.Select(s => s.Title), steps.Select(s => s.Title));
+            Assert.Equal(expected.Select(s => s.Source), steps.Select(s => s.Source));
+            Assert.Equal(Enumerable.Range(0, expected.Count), steps.Select(s => s.Position));
+            Assert.All(steps, s =>
+            {
+                Assert.Equal("brew_day", s.Phase);
+                Assert.Equal(new DateOnly(2026, 11, 29), s.StepDate);
+            });
+            Assert.Equal(expected.SelectMany(s => s.PlannedValues),
+                steps.SelectMany(s => JsonSerializer.Deserialize<List<PlannedValue>>(s.Planned, s_plannedOptions)!));
+
+            await context.Batches.Where(b => b.Id == batchResponse.Id).ExecuteDeleteAsync();
+        }
     }
 }

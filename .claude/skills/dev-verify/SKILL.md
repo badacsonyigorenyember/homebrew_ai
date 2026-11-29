@@ -120,7 +120,7 @@ value to match. Under each ❌ add one line: `Cause: code` (the code is wrong) o
 
 Tests that protect critical behaviour (the plan's *Critical behaviour and its tests* table),
 not item counts. Add any critical test the plan named that is missing, and commit it
-(`Add tests for <what>`). Then run the whole suite and record:
+(`add tests for <what>`). Then run the whole suite and record:
 
 ```markdown
 Command: `<exact command>`  ·  Result: ✅ 24 passed  |  ❌ 22 passed, 2 failed
@@ -136,7 +136,7 @@ Failures:
 ## Finish
 
 Top of the file: one line, `Overall: ✅ all N checks and M tests pass` or `Overall: ❌ …
-failed: C3, test_x`. Commit `verification.md` and `plan.md` (`Add verification: <slug>`).
+failed: C3, test_x`. Commit `verification.md` and `plan.md` (`add verification: <slug>`).
 
 Do not fix failures here. Subagent mode: report `done` with the Overall line and the failed IDs
 with their Cause in Summary. Direct mode: show the Overall line and Part 1 as written; then list

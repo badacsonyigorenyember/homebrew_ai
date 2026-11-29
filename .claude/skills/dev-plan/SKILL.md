@@ -36,7 +36,7 @@ First read `.claude/skills/dev-flow/conventions.md` and `PROJECT.md`.
    it in an `## Approved exceptions` section of the plan: what, which task, and why.
 6. Prepare a PROJECT.md §8 line: `Planned <slug> (docs/work/<slug>/plan.md)`.
 7. Hand over: subagent mode → `needs-approval` (or `needs-input`), with `Commit on approval:
-   docs/work/<slug>/plan.md PROJECT.md <Source path, if untracked> — Add plan: <slug>`.
+   docs/work/<slug>/plan.md PROJECT.md <Source path, if untracked> — add plan: <slug>`.
    Direct mode → summarise the task list, ask, and on approval set `Stage: approved` and commit.
 
 ## Template
