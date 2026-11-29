@@ -382,3 +382,6 @@ PROJECT.md changes this design makes (agreed 2026-10-31):
   that first uses it, with its source only when more than one place offers it
   (`lesson-guide.md`, "The parts of a step" and "Code steps"). a1-07's test lesson steps 3 to 6
   were reworked that way.
+- 2026-11-29 · a1-08: the Brew day generator takes the batch's `process` and its OG, not its
+  items (no brew-day step reads an item); a recipe without an OG cannot be brewed (400). Chill and
+  Measure OG copy nothing from the `process`, so their source is the plain name `chill` and `og`.

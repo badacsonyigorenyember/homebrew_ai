@@ -1,6 +1,6 @@
 # a1-08 · Brew-day step generator
 
-Stage: test-review
+Stage: done
 Branch: `a1-08-brew-day-steps`
 Milestone: M1 · Requirements: F4.4, §7 Brew day row ([SYSTEM.md](../SYSTEM.md))
 Blocked by: a1-06
