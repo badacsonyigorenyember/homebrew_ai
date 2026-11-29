@@ -88,4 +88,29 @@ public class BrewDayStepsTests
         ];
         Assert.Equal(expected, step.Select(s => s.Title));
     }
+
+    [Fact]
+    public void Generate_BoilAdditions_LongestFirstWithTheirOwnIndex()
+    {
+        var process = BrewProcess.Read(s_process);
+        var twoHops = process with
+        {
+            Boil = process.Boil with
+            {
+                Additions = [new BoilAddition("Cascade", 10m, 15m), new BoilAddition("Columbus", 18m, 60m)]
+            }
+        };
+
+        var step = BrewDaySteps.Generate(twoHops, 1.0402m);
+
+        (string Title, string source)[] expected =
+        [
+            ("Add Columbus", "boil.additions[1]"),
+            ("Add Cascade", "boil.additions[0]")
+        ];
+        Assert.Equal(expected, step
+            .Where(s => s.Source.StartsWith("boil.additions"))
+            .Select(s => (s.Title, s.Source))
+        );
+    }
 }
