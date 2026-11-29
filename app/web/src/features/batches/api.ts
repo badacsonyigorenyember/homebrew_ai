@@ -103,6 +103,11 @@ export type BatchDetail = {
   steps: BatchStep[];
 };
 
+export type TicketStepRequest = {
+  stepId: number;
+  done: boolean;
+};
+
 async function fetchBatches(): Promise<BatchSummary[]> {
   const response = await fetch('/api/batches');
 
@@ -155,6 +160,26 @@ async function fetchBatch(id: number): Promise<BatchDetail | null> {
   return response.json();
 }
 
+async function ticketStep(
+  batchId: number,
+  request: TicketStepRequest,
+): Promise<BatchStep> {
+  const response = await fetch(
+    `/api/batchs/${batchId}/steps/${request.stepId}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify(request),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error(response.statusText);
+  }
+
+  return response.json();
+}
+
 export function useBatches() {
   return useQuery({
     queryKey: ['batches'],
@@ -182,5 +207,15 @@ export function useBatch(id: number) {
   return useQuery({
     queryKey: ['batches', id],
     queryFn: () => fetchBatch(id),
+  });
+}
+
+export function useTickStep(batchId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (request: TicketStepRequest) => ticketStep(batchId, request),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['batches', batchId] }),
   });
 }
