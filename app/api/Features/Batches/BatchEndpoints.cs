@@ -1,4 +1,5 @@
 using System.ComponentModel.DataAnnotations;
+using System.Text.Json;
 
 using HomebrewApp.Data;
 
@@ -16,7 +17,13 @@ public record BatchSummaryResponse(
     DateOnly BrewDate,
     string Status);
 
-public record CreateBatchRequest([Required] long? RecipeId, [Required] string? Name, [Required] DateOnly? BrewDate);
+public record CreateBatchRequest(
+    [Required]
+    long? RecipeId,
+    [Required]
+    string? Name,
+    [Required]
+    DateOnly? BrewDate);
 
 public record BatchResponse(
     long Id,
@@ -83,7 +90,25 @@ public static class BatchEndpoints
                 statusCode: StatusCodes.Status400BadRequest);
         }
 
+        if (recipe.OG is null)
+        {
+            return TypedResults.Problem("The recipe has no og.", statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        BrewProcess process;
+
+        try
+        {
+            process = BrewProcess.Read(recipe.Process);
+        }
+        catch (JsonException exception)
+        {
+            return TypedResults.Problem($"The recipe's process cannot be read at {exception.Path}, {exception.Message}",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
         var highestNumber = await context.Batches.MaxAsync(b => (int?)b.Number, cancellationToken);
+        var brewDaySteps = BrewDaySteps.Generate(process, recipe.OG.Value);
 
         var batch = new Batch
         {
@@ -114,7 +139,21 @@ public static class BatchEndpoints
                     Unit = i.Unit,
                     Changed = false
                 })
-            ]
+            ],
+            Steps =
+            [
+                .. brewDaySteps.Select((step, position) => new BatchStep
+                {
+                    Phase = "brew_day",
+                    Position = position,
+                    Title = step.Title,
+                    Source = step.Source,
+                    Planned = JsonSerializer.Serialize(step.PlannedValues, JsonSerializerOptions.Web),
+                    Actual = "{}",
+                    StepDate = request.BrewDate,
+                    DatePinned = false
+                })
+            ],
         };
 
         context.Batches.Add(batch);
