@@ -36,7 +36,7 @@ public class BatchStep
     public required string Source { get; init; }
 
     [Column("done_at")]
-    public DateTime? DoneAt { get; init; }
+    public DateTime? DoneAt { get; set; }
 
     [Column("note")]
     public string? Note { get; init; }

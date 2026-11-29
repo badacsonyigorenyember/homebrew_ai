@@ -78,6 +78,8 @@ public record BatchDetailResponse(
     BatchItemGroups Items,
     List<BatchStepResponse> Steps);
 
+public record UpdateStepRequest(bool? Done);
+
 public static class BatchEndpoints
 {
     public static IEndpointRouteBuilder MapBatchEndpoints(this IEndpointRouteBuilder endpoints)
@@ -91,6 +93,9 @@ public static class BatchEndpoints
 
         group.MapPost("/", CreateBatch)
             .ProducesValidationProblem()
+            .ProducesProblem(StatusCodes.Status404NotFound);
+
+        group.MapPatch("/{id:long}/steps/{stepId:long}", UpdateStep)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         return endpoints;
@@ -277,4 +282,31 @@ public static class BatchEndpoints
 
     private static List<BatchItemResponse> ItemsOfKind(List<BatchItem> items, string kind) =>
         [.. items.Where(i => i.Ingredient?.Kind == kind).Select(ToItemResponse)];
+
+    private static async Task<Results<Ok<BatchStepResponse>, ProblemHttpResult>> UpdateStep(long id, long stepId,
+        UpdateStepRequest request, AppDbContext context, CancellationToken cancellationToken)
+    {
+        var step = await context.BatchSteps
+            .AsTracking()
+            .SingleOrDefaultAsync(b => b.Id == stepId && b.BatchId == id, cancellationToken);
+
+        if (step is null)
+        {
+            return TypedResults.Problem($"Batch {id} has no step with id: {stepId}",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        if (request.Done is not null)
+        {
+            step.DoneAt = DateTime.UtcNow;
+        }
+        else
+        {
+            step.DoneAt = null;
+        }
+
+        await context.SaveChangesAsync(cancellationToken);
+
+        return TypedResults.Ok(ToStepResponse(step));
+    }
 }
