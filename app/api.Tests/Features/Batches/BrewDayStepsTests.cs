@@ -35,4 +35,36 @@ public class BrewDayStepsTests
 
         Assert.Equal(expected, steps.Select(s => (s.Title, s.Source)));
     }
+
+    [Fact]
+    public void Generate_Recipe1155_CopiesThePlannedValues()
+    {
+        var steps = BrewDaySteps.Generate(BrewProcess.Read(s_process), 1.0402m);
+
+        (string Title, string Key, decimal Value, string Unit)[] expected =
+        [
+            ("Strike water salts", "gypsum", 7.2m, "g"),
+            ("Strike water salts", "calcium chloride", 0.3m, "g"),
+            ("Sparge water salts", "gypsum", 12.1m, "g"),
+            ("Sparge water salts", "calcium chloride", 0.5m, "g"),
+            ("Heat strike water", "strike_l", 11.1m, "L"),
+            ("Heat strike water", "strike_c", 72.7m, "°C"),
+            ("Mash in", "grist_kg", 3.7m, "kg"),
+            ("saccharification rest", "temp_c", 66.5m, "°C"),
+            ("saccharification rest", "minutes", 60m, "min"),
+            ("mash-out", "temp_c", 77m, "°C"),
+            ("mash-out", "minutes", 10m, "min"),
+            ("Sparge", "sparge_l", 18.6m, "L"),
+            ("Pre-boil volume", "preboil_l", 26m, "L"),
+            ("Boil", "boil_min", 60m, "min"),
+            ("Add Columbus", "g", 18m, "g"),
+            ("Add Columbus", "at_min", 60m, "min"),
+            ("Whirlpool Citra", "g", 13m, "g"),
+            ("Measure OG", "og", 1.0402m, "SG"),
+            ("Pitch SafAle US-05", "amount", 16m, "g"),
+        ];
+
+        Assert.Equal(expected,
+            steps.SelectMany(s => s.PlannedValues.Select(pv => (s.Title, pv.Key, pv.Value, pv.Unit))));
+    }
 }
