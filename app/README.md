@@ -47,11 +47,18 @@ It uses the `http` profile in `api/Properties/launchSettings.json`: it listens o
 | OpenAPI document (Development only) | `http://localhost:5080/openapi/v1.json`                                                                                                     |
 | Recipes that can be brewed          | `GET http://localhost:5080/api/recipes/brewable`: the recipes with a saved process, newest first                                            |
 | Batches                             | `GET http://localhost:5080/api/batches`: every batch, latest brew date first                                                                |
-| New batch                           | `POST http://localhost:5080/api/batches` with `{"recipeId": …, "name": "…", "brewDate": "yyyy-mm-dd"}`: copies the recipe into a batch     |
+| New batch                           | `POST http://localhost:5080/api/batches` with `{"recipeId": …, "name": "…", "brewDate": "yyyy-mm-dd"}`: copies the recipe into a batch with its brew-day steps |
 
 Errors come back as problem details (`application/problem+json`): 400 with a message per field
-when `recipeId`, `name` or `brewDate` is missing, 400 for a recipe without a process, 404 for an
-unknown recipe.
+when `recipeId`, `name` or `brewDate` is missing, 400 for a recipe without a process or without an
+OG, 400 when the process lacks a key the steps need (the message names the key and the object it
+belongs in, for example `'strike_l'` at `$.mash.volumes`), 404 for an unknown recipe.
+
+The brew-day steps are saved as `app.batch_step` rows, phase `brew_day`, dated the brew date, in
+order from strike water salts to pitching the yeast. Each row's `planned` holds the values copied
+from the process (`[{"key": "strike_l", "label": "Strike water", "value": 11.1, "unit": "L"}, …]`)
+and its `source` names where they came from (`mash.volumes.strike_l`, `boil.additions[0]`, or
+`chill` and `og` for the two steps that copy nothing from the process).
 
 Check it from a second terminal with `curl http://localhost:5080/api/health`, or open
 `api/HomebrewApp.http` in Rider and run its requests. Stop the API with Ctrl+C.
@@ -59,7 +66,7 @@ Check it from a second terminal with `curl http://localhost:5080/api/health`, or
 The `.http` file's "Create a batch" request writes a real batch to your stack's database, and
 the next batch number is the highest so far plus one. Delete trial batches afterwards, in psql as
 `postgres` (`docker exec -it supabase-db psql -U postgres -d postgres`):
-`delete from app.batch where name like 'Trial%';` (their items go with them).
+`delete from app.batch where name like 'Trial%';` (their items and steps go with them).
 
 `dotnet run` doesn't reload code changes; stop and start it again, or use
 `dotnet watch --project api`, which restarts on save.
@@ -80,6 +87,8 @@ recipe 1155, one with its saved process from `recipe-1155-process.json`). The AP
 connects as `app_api` with a made-up password, so the user secret above is not needed. The container is removed at the end of
 the run; `docker ps -a --filter label=org.testcontainers=true` lists nothing a few seconds later.
 The list of SQL files, with why each is needed, is in `api.Tests/ApiFactory.cs`.
+`BrewDayStepsTests` checks the step generator directly against `recipe-1155-process.json` and
+uses no container.
 
 ## Checks before every commit
 
