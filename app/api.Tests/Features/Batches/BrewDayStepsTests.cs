@@ -82,14 +82,14 @@ public class BrewDayStepsTests
             Fermentation = new ProcessFermentation([])
         };
 
-        var step = BrewDaySteps.Generate(empty, 1.0402m);
+        var steps = BrewDaySteps.Generate(empty, 1.0402m);
 
         string[] expected =
         [
             "Heat strike water", "Mash in", "saccharification rest", "mash-out", "Sparge", "Pre-boil volume", "Boil",
             "Chill", "Measure OG"
         ];
-        Assert.Equal(expected, step.Select(s => s.Title));
+        Assert.Equal(expected, steps.Select(s => s.Title));
     }
 
     [Fact]
@@ -104,14 +104,14 @@ public class BrewDayStepsTests
             }
         };
 
-        var step = BrewDaySteps.Generate(twoHops, 1.0402m);
+        var steps = BrewDaySteps.Generate(twoHops, 1.0402m);
 
         (string Title, string source)[] expected =
         [
             ("Add Columbus", "boil.additions[1]"),
             ("Add Cascade", "boil.additions[0]")
         ];
-        Assert.Equal(expected, step
+        Assert.Equal(expected, steps
             .Where(s => s.Source.StartsWith("boil.additions"))
             .Select(s => (s.Title, s.Source))
         );
