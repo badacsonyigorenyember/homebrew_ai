@@ -69,3 +69,56 @@ Done well:
   depends on it.
 
 Verdict: ready for tests
+
+# Test review
+
+## Round 1 · 2026-11-29 · dd5ca9e + staged `BrewDayStepsTests.cs` (T6)
+
+Checks: `dotnet format --verify-no-changes` **1 error** (`BrewDayStepsTests.cs:25`, whitespace) ·
+`dotnet build -warnaserror` ok (0 warnings) · `dotnet test` 20 passed, 0 failed.
+
+T1–T5 are committed, one commit each. T6 is staged but not committed: the pre-commit hook runs
+`dotnet format` and refuses it (finding 1).
+
+| AC | Covered by | How checked |
+|---|---|---|
+| AC1 | T1, T2 | Breaks below: both fail |
+| AC2 | T4 | Break below: fails |
+| AC3 | T5 | Break below: fails |
+| AC4 | T1 (sources), T6 (saved) | Breaks below: T6 fails on wrong JSON names; passes on a wrong date (finding 3) |
+
+Break-the-code check: on a copy of `app/` and `db/` outside the repo; each file copied back
+after its break and compared with `cmp`. Your files were not touched (`git diff app/api/` empty).
+
+| Test | Broke | Failed? |
+|---|---|---|
+| T1 | pre-boil source back to `mash.volumes.pre_boil_volume` | yes, *Collections differ* at pos 7 |
+| T2 | sparge salts read `StrikeG` | yes, pos 2: `7.2` instead of `12.1` |
+| T3 | `Salts.Count > 0` → `>= 0` | yes, pos 0: *Strike water salts* appears |
+| T4 | `.OrderByDescending(…)` removed | yes, pos 0: *Add Cascade* first |
+| T5 | `RespectRequiredConstructorParameters = false` in `Read` | yes, *No exception was thrown* |
+| T6 | `, JsonSerializerOptions.Web` removed from `Serialize` | yes, *missing required properties including: 'key', 'label', 'value', 'unit'* |
+| T6 | `Phase = "fermentation"` | yes, but at the status check (500): the table's check constraint refuses it before your assert runs |
+| T6 | `StepDate = request.BrewDate?.AddDays(1)` | **no**, passed |
+
+| # | Axis | Severity | Where | Finding | Why it matters | Learn more |
+|---|---|---|---|---|---|---|
+| 1 | Standards | must fix | `app/api.Tests/Features/Batches/BrewDayStepsTests.cs:25` | `dotnet format --verify-no-changes` fails: the two properties of `s_plannedOptions` share one line; the formatter wants each on its own line. | The hook refuses the commit, so T6 cannot be committed, and Ship's checks fail. `dotnet format` in `app/` fixes it for you. | [dotnet format](https://learn.microsoft.com/dotnet/core/tools/dotnet-format) |
+| 2 | Standards | should fix | `app/api.Tests/Features/Batches/BrewDayStepsTests.cs:16-17` | T6 went into `BrewDayStepsTests`, which became `[Collection(nameof(ApiCollection))]` with the `ApiFactory`. The lesson put it in `BatchEndpointsTests`, and kept this class plain. | A collection fixture is created before any test of the collection runs, so T1–T5 now need Docker and the database container although they never use it. Measured: with the container unable to start (the copy had no `db/` at first), all five unit tests failed with `FileNotFoundException` from `ApiFactory.InitializeAsync`, before reaching any assert. Keep unit tests in a plain class and endpoint tests with the endpoint's other tests: move T6 (with `s_plannedOptions` and its usings) to `BatchEndpointsTests.cs` and put the class back as it was. | [xUnit: Collection fixtures](https://xunit.net/docs/shared-context) |
+| 3 | Spec | should fix | `app/api.Tests/Features/Batches/BrewDayStepsTests.cs:182-185` | The `Assert.All` checks only `Phase`; the lesson's second assert, the step's `StepDate` against the request's brew date, is missing. | The ticket's scope says each step is dated with the brew date. Measured: saving the day after still passes T6, so nothing guards it. (The phase is also guarded by the table's check constraint, which is why that break failed even earlier.) | test lesson 7e |
+| 4 | Standards | nice to have | `app/api.Tests/Features/Batches/BrewDayStepsTests.cs:189` | T6 does not delete its batch at the end, as `CreateBatch_FromRecipe_CopiesItems` does. | The batch stays in the shared container for the tests that run after it. No test fails today because the ones that count batches empty the table first, but the next one may not. | test lesson 7e |
+| 5 | Standards | nice to have | `app/api.Tests/Features/Batches/BrewDayStepsTests.cs:97,119,121` | In T3 and T4 the list of steps is named `step` (T1 and T2 call it `steps`), and T4's tuple has `source` in lower case next to `Title`. | Same as round 1's `mashSteps`: a name that says what it holds, written the same way everywhere. | — |
+
+Behaviour, need and reliability: every test checks what the brewer gets (titles, sources,
+values, order, the error), not how `Generate` builds it; none duplicates another (T6's titles
+and sources overlap T1, but T6 compares against `Generate`, so it tests the saving, not the
+list); no test depends on time, order between tests, randomness or the network.
+
+Done well:
+- **Every break from the lesson is caught, with a message that says what went wrong**: the
+  tuples make *Collections differ* point at the exact step and value.
+- **T3 and T4 build their input with `with` from the real fixture**, so each test changes only
+  what it is about.
+- **T6 reads `planned` with the strict options**: removing `.Web` fails it, as it should.
+
+Verdict: fixes needed
