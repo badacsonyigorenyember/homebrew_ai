@@ -49,6 +49,35 @@ public record BatchItemResponse(
     decimal Amount,
     string Unit);
 
+public record BatchStepResponse(
+    long Id,
+    int Position,
+    string Title,
+    List<PlannedValue> Planned,
+    DateTime? DoneAt);
+
+public record BatchItemGroups(
+    List<BatchItemResponse> Fermentables,
+    List<BatchItemResponse> Hops,
+    List<BatchItemResponse> Yeast,
+    List<BatchItemResponse> Extras);
+
+public record BatchDetailResponse(
+    long Id,
+    int Number,
+    string Name,
+    string StyleCode,
+    string StyleName,
+    DateOnly BrewDate,
+    string Status,
+    decimal? OG,
+    decimal? FG,
+    decimal? ABV,
+    decimal? IBU,
+    decimal? SRM,
+    BatchItemGroups Items,
+    List<BatchStepResponse> Steps);
+
 public static class BatchEndpoints
 {
     public static IEndpointRouteBuilder MapBatchEndpoints(this IEndpointRouteBuilder endpoints)
@@ -56,6 +85,9 @@ public static class BatchEndpoints
         var group = endpoints.MapGroup("/api/batches");
 
         group.MapGet("/", ListBatches);
+
+        group.MapGet("/{id:long}", GetBach)
+            .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/", CreateBatch)
             .ProducesValidationProblem()
@@ -180,4 +212,69 @@ public static class BatchEndpoints
 
         return TypedResults.Ok(batches);
     }
+
+    private static async Task<Results<Ok<BatchDetailResponse>, ProblemHttpResult>> GetBach(
+        long id,
+        AppDbContext context,
+        CancellationToken cancellationToken)
+    {
+        var batch = await context.Batches
+            .Include(b => b.Recipe).ThenInclude(r => r.Style)
+            .Include(b => b.Items).ThenInclude(i => i.Ingredient)
+            .Include(b => b.Steps.Where(s => s.Phase == "brew_day").OrderBy(s => s.Position))
+            .AsSplitQuery()
+            .SingleOrDefaultAsync(b => b.Id == id, cancellationToken);
+
+        if (batch is null)
+        {
+            return TypedResults.Problem($"There is no batch with id: {id}",
+                statusCode: StatusCodes.Status400BadRequest);
+        }
+
+        var batchItemGroups = new BatchItemGroups(
+            ItemsOfKind(batch.Items, "fermentable"),
+            ItemsOfKind(batch.Items, "hop"),
+            ItemsOfKind(batch.Items, "yeast"),
+            [
+                .. batch.Items.Where(i => i.Ingredient?.Kind is not ("fermentable" or "hop" or "yeast"))
+                    .Select(ToItemResponse)
+            ]);
+
+        return TypedResults.Ok(new BatchDetailResponse(
+            batch.Id,
+            batch.Number,
+            batch.Name,
+            batch.Recipe.Style.Code,
+            batch.Recipe.Style.Name ?? "",
+            batch.BrewDate,
+            batch.Status,
+            batch.OG,
+            batch.FG,
+            batch.ABV,
+            batch.IBU,
+            batch.SRM,
+            batchItemGroups,
+            [.. batch.Steps.Select(ToStepResponse)]));
+    }
+
+    private static BatchStepResponse ToStepResponse(BatchStep step) => new(
+        step.Id,
+        step.Position,
+        step.Title,
+        JsonSerializer.Deserialize<List<PlannedValue>>(step.Planned, JsonSerializerOptions.Web) ?? [],
+        step.DoneAt);
+
+    private static BatchItemResponse ToItemResponse(BatchItem item) => new(
+        item.Id,
+        item.SourceItemId,
+        item.IngredientId,
+        item.RawName,
+        item.Usage,
+        item.TimeMin,
+        item.Percentage,
+        item.Amount,
+        item.Unit);
+
+    private static List<BatchItemResponse> ItemsOfKind(List<BatchItem> items, string kind) =>
+        [.. items.Where(i => i.Ingredient?.Kind == kind).Select(ToItemResponse)];
 }
