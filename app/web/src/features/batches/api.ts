@@ -75,12 +75,13 @@ export type BatchItem = {
   ingredientId: number | null;
   rawName: string;
   usage: string;
+  timeMin: number | null;
   percentage: number | null;
   amount: number;
   unit: string;
 };
 
-export type BatchItemGroup = {
+export type BatchItemGroups = {
   fermentables: BatchItem[];
   hops: BatchItem[];
   yeast: BatchItem[];
@@ -99,7 +100,7 @@ export type BatchDetail = {
   abv: number | null;
   ibu: number | null;
   srm: number | null;
-  items: BatchItemGroup;
+  items: BatchItemGroups;
   steps: BatchStep[];
 };
 
