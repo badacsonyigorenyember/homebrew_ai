@@ -90,6 +90,7 @@ export type BatchItemGroups = {
 
 export type BatchDetail = {
   id: number;
+  number: number;
   name: string;
   styleCode: string;
   styleName: string | null;
@@ -148,7 +149,7 @@ async function createBatch(request: CreateBatchRequest): Promise<CreatedBatch> {
 }
 
 async function fetchBatch(id: number): Promise<BatchDetail | null> {
-  const response = await fetch(`/api/batchs/${id}`);
+  const response = await fetch(`/api/batches/${id}`);
 
   if (response.status === 404) {
     return null;

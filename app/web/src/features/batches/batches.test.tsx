@@ -3,7 +3,11 @@ import { http, HttpResponse } from 'msw/http';
 import { describe, expect, it } from 'vitest';
 import { renderApp } from '@/test/renderApp';
 import { server } from '@/test/server';
-import type { BatchSummary, BrewableRecipe } from '@/features/batches/api';
+import type {
+  BatchDetail,
+  BatchSummary,
+  BrewableRecipe,
+} from '@/features/batches/api';
 import { type UserEvent, userEvent } from '@testing-library/user-event';
 
 const firstBatch: BatchSummary = {
@@ -26,6 +30,23 @@ const weissbier: BrewableRecipe = {
   ibu: 11.8,
   batchL: 10,
   createdAt: '2026-11-04T09:18:21Z',
+};
+
+const Weissbier: BatchDetail = {
+  id: 7,
+  number: 1,
+  name: 'Weissbier',
+  styleCode: '10A',
+  styleName: 'Weissbier',
+  og: 1.0481,
+  fg: 1.0099,
+  abv: 4.9,
+  ibu: 11.8,
+  srm: 3.6,
+  items: { fermentables: [], hops: [], yeast: [], extras: [] },
+  steps: [],
+  brewDate: '2026-11-28',
+  status: 'plan',
 };
 
 describe('batches', () => {
@@ -56,6 +77,7 @@ describe('batches', () => {
     server.use(
       http.get('/api/recipes/brewable', () => HttpResponse.json([weissbier])),
       http.get('/api/batches', () => HttpResponse.json(batches)),
+      http.get('/api/batches/:id', async () => HttpResponse.json(Weissbier)),
       http.post('/api/batches', async ({ request }) => {
         sent = await request.json();
         batches = [{ ...firstBatch, name: 'Weissbier' }];
