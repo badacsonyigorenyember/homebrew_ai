@@ -67,4 +67,28 @@ describe('batch page', () => {
     expect(screen.getByText(/^\d{2}:\d{2}/)).toBeInTheDocument();
     expect(sent).toEqual({ done: true });
   });
+
+  it('shows a message and unticks the box when saving fails', async () => {
+    server.use(
+      http.get('/api/batches/7', () => HttpResponse.json(batch)),
+      http.patch('/api/batches/7/steps/101', () =>
+        HttpResponse.json(null, { status: 502 }),
+      ),
+    );
+
+    renderApp('/batches/7');
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('checkbox', { name: /^Mash in/ }));
+
+    expect(await screen.findByRole('alert')).toHaveTextContent(
+      'Saving the step failed: 502',
+    );
+    expect(
+      screen.getByRole('checkbox', { name: /^Mash in/ }),
+    ).not.toBeChecked();
+    expect(
+      await screen.findByRole('heading', { name: 'Brew day · 0/2' }),
+    ).toBeInTheDocument();
+  });
 });
