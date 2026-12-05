@@ -110,24 +110,24 @@ export type TickStepRequest = {
   done: boolean;
 };
 
-async function fetchBatches(): Promise<BatchSummary[]> {
-  const response = await fetch('/api/batches');
-
+async function readJson<T>(response: Response, failure: string): Promise<T> {
   if (!response.ok) {
-    throw new Error('Loading the batches failed: ' + response.status);
+    throw new Error(`${failure}: ${response.status}`);
   }
 
   return response.json();
 }
 
+async function fetchBatches(): Promise<BatchSummary[]> {
+  const response = await fetch('/api/batches');
+
+  return readJson(response, 'Loading the batches failed');
+}
+
 async function fetchBrewableRecipes(): Promise<BrewableRecipe[]> {
   const response = await fetch('/api/recipes/brewable');
 
-  if (!response.ok) {
-    throw new Error('Loading the recipes failed: ' + response.status);
-  }
-
-  return response.json();
+  return readJson(response, 'Loading the recipes failed');
 }
 
 async function createBatch(request: CreateBatchRequest): Promise<CreatedBatch> {
@@ -141,11 +141,7 @@ async function createBatch(request: CreateBatchRequest): Promise<CreatedBatch> {
     throw new ApiProblemError(await response.json());
   }
 
-  if (!response.ok) {
-    throw new Error('Creating the batch failed: ' + response.status);
-  }
-
-  return response.json();
+  return readJson(response, 'Creating the batch failed');
 }
 
 async function fetchBatch(id: number): Promise<BatchDetail | null> {
@@ -155,11 +151,7 @@ async function fetchBatch(id: number): Promise<BatchDetail | null> {
     return null;
   }
 
-  if (!response.ok) {
-    throw new Error('Loading the batch failed: ' + response.status);
-  }
-
-  return response.json();
+  return readJson(response, 'Loading the batch failed');
 }
 
 async function tickStep(
@@ -175,11 +167,7 @@ async function tickStep(
     },
   );
 
-  if (!response.ok) {
-    throw new Error('Saving the step failed: ' + response.status);
-  }
-
-  return response.json();
+  return readJson(response, 'Saving the step failed');
 }
 
 export function useBatches() {
