@@ -126,3 +126,55 @@ Done well:
   `.ProducesProblem(404)` the endpoints declare.
 
 Verdict: ready for tests
+
+# Test review
+
+## Round 1 · 2026-12-05 · 1a9911c
+
+Checks: `dotnet format --verify-no-changes` ok · `dotnet build -warnaserror` ok (0 warnings) ·
+`dotnet test` 25 passed · `npm run lint` ok · `npm run typecheck` ok · `npm test -- --run`
+18 passed · `npm run build` ok · `prettier --check .` ok.
+
+Each test step and the three clock steps are committed, one commit each; nothing is left
+uncommitted.
+
+| AC | Covered by | How checked |
+|---|---|---|
+| AC1 | T3, C1 | Breaks below: both fail |
+| AC2 | T4 | Breaks below: fails on round 1's bug, **passes** when unticking is ignored (finding 1) |
+| AC3 | T2, T5, C3 | Breaks below: all fail |
+| AC4 | C2 | Break below: fails |
+| AC5 | none | Layout, checked in the browser in review round 2; no test planned for it |
+
+Break-the-code check: in your checkout, one edit at a time, put back by the reverse edit and
+checked with `git diff` on the file (empty). One slip: the `.AsTracking()` removal for T3 did not
+come back by itself; I put the line back by hand, checked `git diff` was empty, and ran the T4
+and T5 breaks again on the restored code (the results below are from those runs).
+
+| Test | Broke | Failed? |
+|---|---|---|
+| T1 | `.ThenInclude(i => i.Ingredient)` removed | yes, *Collections differ*, *Expected ["Caramel 30 Malt", "Pale Ale Malt"]*, *Actual []* |
+| T2 | `GetBatch`'s problem back to `Status400BadRequest` | yes, *Expected: NotFound · Actual: BadRequest* |
+| T3 | `.AsTracking()` removed | yes, *Expected: 2026-12-05T14:00:00.0000000Z · Actual: null* |
+| T4 | `false` keeps the old time (`: step.DoneAt` instead of `: null`) | **no**, passed |
+| T4 | the time is always set (round 1's bug) | yes, *Expected: null · Actual: 2026-12-05T14:00:00.0000000Z* |
+| T5 | the `BatchId` check dropped from `UpdateStep`'s query | yes, *Expected: NotFound · Actual: OK* |
+| C1 | `useTickStep`'s `onSuccess` refetch replaced with `Promise.resolve()` | yes, *Unable to find role="heading" and name "Brew day · 1/2"* |
+| C2 | `checked` from `variables?.done ?? …` without `isPending` | yes, *expect(element).not.toBeChecked() · Received element is checked* |
+| C3 | `fetchBatch`'s 404 branch never taken | yes, *Unable to find role="heading" and name "Batch not found"* |
+
+| # | Axis | Severity | Where | Finding | Why it matters | Learn more |
+|---|---|---|---|---|---|---|
+| 1 | Spec | must fix | `app/api.Tests/Features/Batches/BatchEndpointsTests.cs:284-302` | T4 unticks a step that was never ticked: the batch is new, so its first step's time is already `null` before the `false` PATCH. The test lesson's arrange ticks it first (`UpdateStepRequest(true)`). | The test cannot tell "untick clears the time" from "untick does nothing". Measured: with `false` keeping the old time, T4 still passes. AC2 is only proven when there is a time to clear. | test lesson step 11, *Arrange* |
+| 2 | Standards | should fix | `app/api.Tests/Features/Batches/BatchEndpointsTests.cs:305-318` | T5 creates two batches and deletes neither. | Both stay in the shared container for every test that runs after it; the test lesson's checklist asks that every API test deletes what it made. No test fails today, because the ones that count batches empty the table first. | test lesson step 12 |
+| 3 | Standards | nice to have | `app/web/src/features/batches/batchPage.test.tsx:95` | The test's name reads `shows "Batch not found"for an unknown batch`: a space is missing before `for`. | The name is what a failing run prints. | — |
+
+Done well:
+- The fixed clock: T3 expects one exact time in the answer and after a second read, and its
+  failure message says precisely what was saved (*Actual: null*).
+- The helpers are used everywhere the lesson listed, so each new test is a few readable lines of
+  arrange, act and assert.
+- C1's fake API changes with the tick (`steps` in the handlers), so the test sees the refetch
+  the real page relies on.
+
+Verdict: fixes needed
