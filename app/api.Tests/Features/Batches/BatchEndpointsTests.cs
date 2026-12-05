@@ -301,7 +301,21 @@ public class BatchEndpointsTests(ApiFactory factory)
         await DeleteBatch(created.Id);
     }
 
+    [Fact]
+    public async Task UpdateStep_StepOfAnotherBatch_Returns404Problem()
+    {
+        var client = factory.CreateClient();
+        var firstBatch = await CreateTestBatch(client);
+        var secondBatch = await CreateTestBatch(client);
+        var stepOfSecond = (await GetBatch(client, secondBatch.Id)).Steps[0].Id;
 
+        var response = await client.PatchAsJsonAsync($"/api/batches/{firstBatch.Id}/steps/{stepOfSecond}",
+            new UpdateStepRequest(true));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Null((await GetBatch(client, secondBatch.Id)).Steps[0].DoneAt);
+    }
 
     private async Task<BatchResponse> CreateTestBatch(HttpClient client)
     {
