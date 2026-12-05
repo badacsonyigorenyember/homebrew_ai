@@ -228,6 +228,25 @@ public class BatchEndpointsTests(ApiFactory factory)
         await DeleteBatch(batch.Id);
     }
 
+    [Fact]
+    public async Task GetBatch_AfterCreate_ReturnsItsItemsByKindAndItsBrewDaySteps()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var batch = await GetBatch(client, created.Id);
+
+        Assert.Equal("Test name 1", batch.Name);
+        Assert.Equal(["Caramel 30 Malt", "Pale Ale Malt"], batch.Items.Fermentables.Select(f => f.RawName).Order());
+        Assert.Equal(["Cascade", "Citra", "Columbus"], batch.Items.Hops.Select(h => h.RawName).Order());
+        Assert.Equal(["SafAle US-05"], batch.Items.Yeast.Select(y => y.RawName));
+        Assert.Empty(batch.Items.Extras);
+
+        Assert.Equal(Enumerable.Range(0, 14), batch.Steps.Select(s => s.Position));
+        Assert.All(batch.Steps, s => Assert.Null(s.DoneAt));
+
+        await DeleteBatch(batch.Id);
+    }
+
     private async Task<BatchResponse> CreateTestBatch(HttpClient client)
     {
         long recipeId;
@@ -267,5 +286,13 @@ public class BatchEndpointsTests(ApiFactory factory)
         var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
         await context.Batches.ExecuteDeleteAsync();
+    }
+
+    private static async Task<BatchDetailResponse> GetBatch(HttpClient client, long id)
+    {
+        var batch = await client.GetFromJsonAsync<BatchDetailResponse>($"/api/batches/{id}");
+        Assert.NotNull(batch);
+
+        return batch;
     }
 }
