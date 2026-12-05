@@ -171,7 +171,7 @@ async function tickStep(
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify(request),
+      body: JSON.stringify({ done: request.done }),
     },
   );
 
