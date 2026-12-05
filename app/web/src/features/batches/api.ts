@@ -113,6 +113,12 @@ export type TickStepRequest = {
   done: boolean;
 };
 
+export type SaveStepRequest = {
+  stepId: number;
+  actual: Record<string, number>;
+  note: string;
+};
+
 async function readJson<T>(response: Response, failure: string): Promise<T> {
   if (!response.ok) {
     throw new Error(`${failure}: ${response.status}`);
@@ -173,6 +179,22 @@ async function tickStep(
   return readJson(response, 'Saving the step failed');
 }
 
+async function saveStep(
+  batchId: number,
+  request: SaveStepRequest,
+): Promise<BatchStep> {
+  const response = await fetch(
+    `/api/batches/${batchId}/steps/${request.stepId}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ actual: request.actual, note: request.note }),
+    },
+  );
+
+  return readJson(response, 'Saving the step failed');
+}
+
 export function useBatches() {
   return useQuery({
     queryKey: ['batches'],
@@ -208,6 +230,16 @@ export function useTickStep(batchId: number) {
 
   return useMutation({
     mutationFn: (request: TickStepRequest) => tickStep(batchId, request),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['batches', batchId] }),
+  });
+}
+
+export function useSaveStep(batchId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (request: SaveStepRequest) => saveStep(batchId, request),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['batches', batchId] }),
   });
