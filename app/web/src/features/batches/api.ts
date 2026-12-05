@@ -114,7 +114,7 @@ async function fetchBatches(): Promise<BatchSummary[]> {
   const response = await fetch('/api/batches');
 
   if (!response.ok) {
-    throw new Error(response.statusText);
+    throw new Error('Loading the batches failed: ' + response.status);
   }
 
   return response.json();
@@ -124,7 +124,7 @@ async function fetchBrewableRecipes(): Promise<BrewableRecipe[]> {
   const response = await fetch('/api/recipes/brewable');
 
   if (!response.ok) {
-    throw new Error(response.statusText);
+    throw new Error('Loading the recipes failed: ' + response.status);
   }
 
   return response.json();
@@ -142,7 +142,7 @@ async function createBatch(request: CreateBatchRequest): Promise<CreatedBatch> {
   }
 
   if (!response.ok) {
-    throw new Error(response.statusText);
+    throw new Error('Creating the batch failed: ' + response.status);
   }
 
   return response.json();
@@ -156,7 +156,7 @@ async function fetchBatch(id: number): Promise<BatchDetail | null> {
   }
 
   if (!response.ok) {
-    throw new Error(response.statusText);
+    throw new Error('Loading the batch failed: ' + response.status);
   }
 
   return response.json();
@@ -176,7 +176,7 @@ async function ticketStep(
   );
 
   if (!response.ok) {
-    throw new Error(response.statusText);
+    throw new Error('Loading the step failed: ' + response.status);
   }
 
   return response.json();
