@@ -317,6 +317,8 @@ public class BatchEndpointsTests(ApiFactory factory)
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Null((await GetBatch(client, secondBatch.Id)).Steps[0].DoneAt);
+
+        await DeleteAllBatches();
     }
 
     private async Task<BatchResponse> CreateTestBatch(HttpClient client)
