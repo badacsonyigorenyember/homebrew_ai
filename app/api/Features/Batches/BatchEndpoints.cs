@@ -293,7 +293,7 @@ public static class BatchEndpoints
         if (step is null)
         {
             return TypedResults.Problem($"Batch {id} has no step with id: {stepId}",
-                statusCode: StatusCodes.Status400BadRequest);
+                statusCode: StatusCodes.Status404NotFound);
         }
 
         if (request.Done is not null)

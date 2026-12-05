@@ -176,7 +176,7 @@ async function tickStep(
   );
 
   if (!response.ok) {
-    throw new Error('Loading the step failed: ' + response.status);
+    throw new Error('Saving the step failed: ' + response.status);
   }
 
   return response.json();
