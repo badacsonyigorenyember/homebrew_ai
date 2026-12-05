@@ -140,6 +140,50 @@ model for the size and the checks.
   until the body uses it), so a red error does not read as a mistake. That sub-step is always in
   the same numbered step: no check is still failing when the step reaches its Commit line.
 
+### Short form for familiar .NET steps
+
+A .NET step (API code or an API test) whose pattern the user has already written, in this ticket
+or an earlier one, says *what* to build in plain words first and keeps the *how* in dropdowns, so
+the user designs it before reading the detail (decided 2026-12-05, a1-09). Examples: a second
+integration test of the same kind (a 404 test after another 404 test, untick after tick), another
+endpoint shaped like an existing one.
+
+- **Full form instead** for the first step of a new kind: a new endpoint shape, library, test
+  tool or language construct, and for extraction and setup steps (packages, configuration). UI
+  steps (React components and their component tests) always use the full form ("UI steps"
+  below).
+- **The shape:** the bold title; one sentence on what the step builds or proves (the AC); then
+  one paragraph per logical section, in plain words: for a test *Arrange*, *Act* and *Assert*,
+  for code its pieces in building order. Each paragraph is precise enough to design the code from
+  (what goes in, what is called, what must come out or be checked), without method names or
+  signatures. Under each paragraph, a dropdown with the full detail for that section: the
+  **Do:** with names and signatures, the **Why:**, and any **Watch out:** that belongs there.
+- **Never in a dropdown:** **See it fail**, **Check yourself** and **Commit**. They are things to
+  do, not explanation.
+- **Markdown:** a dropdown is `<details>`, then `<summary>Details</summary>`, a blank line, the
+  content, a blank line, `</details>`; without the blank lines the content is not rendered as
+  Markdown. Inside a numbered step, the whole block is indented like the step's other lines, so
+  the numbering continues (checked in the user's preview, 2026-12-05).
+
+```markdown
+4. **T4: unticking clears the time.**
+
+   Proves AC2: a ticked step that is unticked has no time, in the answer and in the database.
+
+   **Arrange.** A fresh test batch whose first step is already ticked.
+
+   <details>
+   <summary>Details</summary>
+
+   **Do:** … **Why:** …
+
+   </details>
+
+   **Act.** …
+
+   **See it fail:** … **Check yourself:** … **Commit:** …
+```
+
 ### UI steps
 
 The user finds the API lessons' level of detail right and has no UI experience (decided
@@ -230,7 +274,9 @@ steps" above (read first, one new piece per sub-step, checked error messages) an
 commit": the hook runs the tests, so seeing a test fail happens inside the step, and the step
 commits it only once it passes. "Extractions" above holds for test code too: a repeated arrange
 block, cleanup or query becomes a helper (or an extension method, such as one on the test
-factory), and its step lists every existing test that switches to it.
+factory), and its step lists every existing test that switches to it. An API test whose pattern
+the user has already written uses "Short form for familiar .NET steps" above; component tests
+keep the full form.
 
 ## Before you ask for a test review
 Checklist.
