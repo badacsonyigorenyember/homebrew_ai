@@ -105,7 +105,7 @@ export type BatchDetail = {
   steps: BatchStep[];
 };
 
-export type TicketStepRequest = {
+export type TickStepRequest = {
   stepId: number;
   done: boolean;
 };
@@ -162,9 +162,9 @@ async function fetchBatch(id: number): Promise<BatchDetail | null> {
   return response.json();
 }
 
-async function ticketStep(
+async function tickStep(
   batchId: number,
-  request: TicketStepRequest,
+  request: TickStepRequest,
 ): Promise<BatchStep> {
   const response = await fetch(
     `/api/batches/${batchId}/steps/${request.stepId}`,
@@ -216,7 +216,7 @@ export function useTickStep(batchId: number) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (request: TicketStepRequest) => ticketStep(batchId, request),
+    mutationFn: (request: TickStepRequest) => tickStep(batchId, request),
     onSuccess: () =>
       queryClient.invalidateQueries({ queryKey: ['batches', batchId] }),
   });

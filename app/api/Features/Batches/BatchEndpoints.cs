@@ -88,7 +88,7 @@ public static class BatchEndpoints
 
         group.MapGet("/", ListBatches);
 
-        group.MapGet("/{id:long}", GetBach)
+        group.MapGet("/{id:long}", GetBatch)
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPost("/", CreateBatch)
@@ -218,7 +218,7 @@ public static class BatchEndpoints
         return TypedResults.Ok(batches);
     }
 
-    private static async Task<Results<Ok<BatchDetailResponse>, ProblemHttpResult>> GetBach(
+    private static async Task<Results<Ok<BatchDetailResponse>, ProblemHttpResult>> GetBatch(
         long id,
         AppDbContext context,
         CancellationToken cancellationToken)

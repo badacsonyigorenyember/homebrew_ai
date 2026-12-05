@@ -1,12 +1,12 @@
 import type { BatchStep } from '@/features/batches/api';
 import { StepItem } from '@/features/batches/StepItem';
 
-type BrewDayChecklist = {
+type BrewDayChecklistProps = {
   batchId: number;
   steps: BatchStep[];
 };
 
-export function BrewDayChecklist({ batchId, steps }: BrewDayChecklist) {
+export function BrewDayChecklist({ batchId, steps }: BrewDayChecklistProps) {
   const doneCount = steps.filter((s) => s.doneAt !== null).length;
 
   return (
