@@ -178,3 +178,34 @@ Done well:
   the real page relies on.
 
 Verdict: fixes needed
+
+## Round 2 · 2026-12-05 · da9b184
+
+Checks: `dotnet format --verify-no-changes` ok · `dotnet build -warnaserror` ok (0 warnings) ·
+`dotnet test` 25 passed · `npm run lint` ok · `npm run typecheck` ok · `npm test -- --run`
+18 passed · `npm run build` ok · `prettier --check .` ok.
+
+Round 1:
+
+| # | Status |
+|---|---|
+| 1 | fixed: T4 ticks the step first; with `false` keeping the old time it now fails, *Expected: null · Actual: 2026-12-05T14:00:00.0000000Z* |
+| 2 | fixed, see #4 |
+| 3 | fixed |
+
+Break-the-code check, again in your checkout and put back by the reverse edit (`git diff` on the
+file empty after each):
+
+| Test | Broke | Failed? |
+|---|---|---|
+| T4 | `false` keeps the old time | yes, *Expected: null · Actual: 2026-12-05T14:00:00.0000000Z* |
+| T5 | the `BatchId` check dropped from `UpdateStep`'s query | yes, *Expected: NotFound · Actual: OK* (unchanged by the cleanup) |
+
+| # | Axis | Severity | Where | Finding | Why it matters | Learn more |
+|---|---|---|---|---|---|---|
+| 4 | Standards | nice to have | `app/api.Tests/Features/Batches/BatchEndpointsTests.cs:321` | T5 cleans up with `DeleteAllBatches()`, which empties the whole table, not only the two batches it made. | Harmless today: tests in one xUnit collection run one at a time, so no other test's batch is in the table then. Two `DeleteBatch` calls say exactly what the test leaves behind, like your other tests. | — |
+
+Done well:
+- T4 now has a time to clear, and `url` keeps the two PATCHes to the same step obvious.
+
+Verdict: ready to ship
