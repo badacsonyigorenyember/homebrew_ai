@@ -164,14 +164,11 @@ public class BatchEndpointsTests(ApiFactory factory)
     [Fact]
     public async Task ListBatches_AfterCreate_ContainsTheBatch()
     {
-        await using var scope = factory.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        await context.Batches.ExecuteDeleteAsync();
+        await DeleteAllBatches();
 
         var client = factory.CreateClient();
 
-        var batch = await CreateTestBatch(factory.CreateClient());
+        var batch = await CreateTestBatch(client);
 
         var listResponse = await client.GetFromJsonAsync<IEnumerable<BatchSummaryResponse>>("/api/batches");
 
