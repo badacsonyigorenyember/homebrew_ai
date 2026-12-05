@@ -1,6 +1,6 @@
 # a1-09 · Brew-day checklist
 
-Stage: review
+Stage: tests
 Branch: `a1-09-brew-day-checklist`
 Milestone: M1 · Requirements: F4.8, F4 layout ([SYSTEM.md](../SYSTEM.md))
 Blocked by: a1-07, a1-08
