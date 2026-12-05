@@ -14,7 +14,7 @@ export function BrewDayChecklist({ batchId, steps }: BrewDayChecklist) {
       <h2 className={'text-lg font-semibold'}>
         Brew day · {doneCount}/{steps.length}
       </h2>
-      <ul className={'flex flex-colgap-2'}>
+      <ul className={'flex flex-col gap-2'}>
         {steps.map((step) => (
           <StepItem key={step.id} batchId={batchId} step={step} />
         ))}

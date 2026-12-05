@@ -25,7 +25,7 @@ function ItemGroup({ title, items }: ItemGroupProps) {
   return (
     <div className={'flex flex-col gap-1'}>
       <h3 className={'font-medium'}>{title}</h3>
-      <ul className={'flex, flex-col gap-1 text-sm'}>
+      <ul className={'flex flex-col gap-1 text-sm'}>
         {items.map((item) => (
           <li key={item.id} className={'flex justify-between gap-2'}>
             <span className={'min-w-0 wrap-break-word'}>
