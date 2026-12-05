@@ -91,4 +91,18 @@ describe('batch page', () => {
       await screen.findByRole('heading', { name: 'Brew day · 0/2' }),
     ).toBeInTheDocument();
   });
+
+  it('shows "Batch not found"for an unknown batch', async () => {
+    server.use(
+      http.get('/api/batches/999', () =>
+        HttpResponse.json({ title: 'Not found', status: 404 }, { status: 404 }),
+      ),
+    );
+
+    renderApp('/batches/999');
+
+    expect(
+      await screen.findByRole('heading', { name: 'Batch not found' }),
+    ).toBeInTheDocument();
+  });
 });
