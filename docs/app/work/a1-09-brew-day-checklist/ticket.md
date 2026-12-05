@@ -34,4 +34,7 @@ ticking and a failed tick.
 
 ## Deviations
 
-None yet.
+- 2026-12-05: the PATCH reads its time from an injected `TimeProvider` (`TimeProvider.System`
+  in the app, a fixed `FakeTimeProvider` in the API tests) instead of `DateTime.UtcNow`, so the
+  tick test can expect an exact time. Decided with the user at the test stage; "true sets
+  `done_at` to now (UTC)" still holds.

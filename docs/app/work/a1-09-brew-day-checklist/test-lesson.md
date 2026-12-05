@@ -6,7 +6,7 @@
 |---|---|---|---|---|
 | T1 | A created batch is read back with its items sorted by kind and its 14 brew-day steps, none done | ticket | API integration: `ApiFactory`, as in `BatchEndpointsTests` | The grouping comes from the `Include`s and the ingredient's `kind` in the database; only a real query shows them |
 | T2 | An unknown batch gives a 404 problem | AC3 | API integration | The status code is the contract the page relies on; review round 1 found it was 400 |
-| T3 | `done: true` sets the time to now, and a second read still has it | AC1 | API integration | The time is saved in Postgres; without `AsTracking()` the answer looks right and nothing is saved |
+| T3 | `done: true` sets the time from the clock, and a second read still has it | AC1 | API integration, with a fixed clock (steps 7–9) | The time is saved in Postgres; without `AsTracking()` the answer looks right and nothing is saved. The clock is fixed, so the test knows the exact time to expect |
 | T4 | `done: false` clears the time | AC2 | API integration | Round 1's bug: `false` set a time |
 | T5 | A step of another batch gives a 404 problem and stays unticked | AC3 | API integration | The `BatchId` check in the query is the only thing that stops it |
 | C1 | Ticking a step shows a time, moves the count and sends `{"done":true}` | AC1 | component: MSW, as in `batches.test.tsx` | The page's own behaviour: click, request, refetch, new screen |
@@ -83,7 +83,7 @@ apart from the test file) is empty before you commit.
    it needs the class's `factory`.
 
    **Watch out:** emptying the table (`ExecuteDeleteAsync()` on all batches) inside the helper.
-   T5 (step 9) creates two batches, so the second call would delete the first, and the test
+   T5 (step 12) creates two batches, so the second call would delete the first, and the test
    would check a batch that no longer exists. A test that needs an empty table says so itself
    (step 4).
 
@@ -243,97 +243,154 @@ apart from the test file) is empty before you commit.
    **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
    `test that an unknown batch gives 404`.
 
-7. **T3: `done: true` sets the time to now, and it is saved.**
+7. **Read the time from an injected `TimeProvider`.**
+
+   **Read first (10 minutes).**
+   - [What is TimeProvider?](https://learn.microsoft.com/dotnet/standard/datetime/timeprovider-overview):
+     the opening section. A `TimeProvider` is a clock you ask for the time, instead of reading
+     `DateTime.UtcNow` yourself.
+   - [Testing with FakeTimeProvider](https://learn.microsoft.com/dotnet/core/extensions/timeprovider-testing):
+     "Why use FakeTimeProvider" and "Best practices", item 1.
+
+   **7a. The endpoint asks the clock.**
+
+   **Do:** in `BatchEndpoints.cs`, give `UpdateStep` a parameter `TimeProvider timeProvider`,
+   after `AppDbContext context`. In the ternary, replace `DateTime.UtcNow` with
+   `timeProvider.GetUtcNow().UtcDateTime`.
+
+   **Why:** a test cannot say what "now" is, so with `DateTime.UtcNow` T3 could only check that
+   the time lies between two clock readings. Asked from an injected clock, the time is whatever
+   the clock says: the real one in the app, a fixed one in the tests (step 9). This is
+   **dependency injection**, the same way `UpdateStep` already gets its `AppDbContext`.
+   `GetUtcNow()` returns a `DateTimeOffset`; `.UtcDateTime` turns it into the UTC `DateTime` the
+   `DoneAt` property holds.
+
+   **7b. Register the real clock.**
+
+   **Do:** in `Program.cs`, after the `AddDbContext` call, `builder.Services.AddSingleton` with
+   `TimeProvider.System`.
+
+   **Why:** a minimal API takes a parameter from the services only if it is registered there,
+   and ASP.NET Core does not register a `TimeProvider` for you. `TimeProvider.System` is the
+   real clock, one for the whole app (a **singleton**).
+
+   **Watch out:** forgetting 7b. Measured: every request to the API answers 500, *"Failure to
+   infer one or more parameters"*, with the table ending in *timeProvider | UNKNOWN*. Your tests
+   do **not** catch this once step 9 is done, because the test factory registers its own clock
+   (measured: all tests green without 7b). That is why this step is checked on the running API.
+
+   **Check yourself:** `dotnet build` and `dotnet test` pass. Then run the API and tick and
+   untick a step on `/batches/13` in the browser: the time shows and goes again.
+
+   **Commit:** `app/api/Features/Batches/BatchEndpoints.cs` and `app/api/Program.cs`, message
+   `read the tick time from a TimeProvider`.
+
+8. **Add the `FakeTimeProvider` package to the tests.**
+
+   **Do:** in `app/api.Tests`, `dotnet add package Microsoft.Extensions.TimeProvider.Testing`.
+
+   **Why:** `FakeTimeProvider` is Microsoft's clock for tests: it says whatever time you set,
+   and only moves when you tell it to. Measured: the command adds version 11.0.1, and the build
+   stays at 0 warnings.
+
+   **Check yourself:** `HomebrewApp.Tests.csproj` has the new `PackageReference`;
+   `dotnet test` passes.
+
+   **Commit:** `app/api.Tests/HomebrewApp.Tests.csproj`, message `add the fake time provider`.
+
+9. **A fixed clock in `ApiFactory`.**
 
    **Read first (5 minutes).**
-   - [PostgreSQL date/time types](https://www.postgresql.org/docs/current/datatype-datetime.html):
-     the first table, the *Resolution* column. A `timestamptz` keeps microseconds; a .NET
-     `DateTime` keeps tenths of a microsecond.
+   - [Integration tests, "Inject mock services"](https://learn.microsoft.com/aspnet/core/test/integration-tests#inject-mock-services):
+     the first paragraph and its example. `ConfigureTestServices` runs after the app's own
+     registrations, so what it registers wins.
 
-   **7a. Arrange.**
+   **9a. The clock.**
 
-   **Do:** a `[Fact]`, `UpdateStep_DoneTrue_SetsDoneAtToNow`: `client`, `created` as in T1;
-   then `stepId` is `(await GetBatchAsync(client, created.Id)).Steps[0].Id`.
+   **Do:** in `ApiFactory`, a public get-only property `Clock` of type `FakeTimeProvider`,
+   initialised with a `new` one made from a `new DateTimeOffset(2026, 12, 5, 14, 0, 0,
+   TimeSpan.Zero)`. Import `FakeTimeProvider` from `Microsoft.Extensions.Time.Testing`.
 
-   **Why:** step ids come from the database, so the test asks the API for one instead of
-   guessing it. The round brackets make the `await` finish before `.Steps` is read.
+   **Why:** public, so a test can read what "now" is (`factory.Clock`). A whole second on
+   purpose: Postgres keeps microseconds, so a time with no fraction comes back exactly as it
+   went in. `TimeSpan.Zero` makes it UTC.
 
-   **7b. Act between two clock readings.**
+   **9b. Register it.**
 
-   **Do:** `before` is `DateTime.UtcNow`; `response` is `client.PatchAsJsonAsync` to the
-   interpolated `/api/batches/{created.Id}/steps/{stepId}` with a `new
-   UpdateStepRequest(true)`; `after` is `DateTime.UtcNow`.
+   **Do:** in `ConfigureWebHost`, after the `UseSetting` line: `builder.ConfigureTestServices`
+   with a lambda that takes `services` and calls `services.AddSingleton<TimeProvider>(Clock)`.
+   Import `ConfigureTestServices` from `Microsoft.AspNetCore.TestHost`.
 
-   **Why:** "now" cannot be written into a test as a fixed value. What the test can say is that
-   the time lies between the moment before the request and the moment after it. The API runs
-   inside the test process (that is what `WebApplicationFactory` does), so both use the same
-   clock.
+   **Why:** the app registered `TimeProvider.System` in step 7; this second registration comes
+   later and is the one the endpoint gets. `<TimeProvider>` in angle brackets registers it as
+   a `TimeProvider`, the type `UpdateStep` asks for, not as a `FakeTimeProvider`. All API tests
+   share one factory, so they share this clock: it stays at 14:00:00 unless a test moves it, and
+   none in this ticket does.
 
-   **7c. Assert the answer.**
+   **Check yourself:** `dotnet test` passes, *Passed: 22* (no test reads the time yet).
 
-   **Do:** `Assert.Equal(HttpStatusCode.OK, …)`; `step` is
-   `ReadFromJsonAsync<BatchStepResponse>()`; `Assert.NotNull(step?.DoneAt)`; then
-   `Assert.InRange(step.DoneAt.Value, before, after)`.
+   **Commit:** `app/api.Tests/ApiFactory.cs`, message `give the test API a fixed clock`.
 
-   **Why:** `Assert.InRange(value, low, high)` passes when `low ≤ value ≤ high`. It is the
-   assert for "somewhere in this window".
+10. **T3: `done: true` sets the time from the clock, and it is saved.**
 
-   **7d. Assert it was saved.**
+    **Do:** a `[Fact]`, `UpdateStep_DoneTrue_SetsDoneAtToNow`:
+    - Arrange: `client`, `created` as in T1; `stepId` is
+      `(await GetBatchAsync(client, created.Id)).Steps[0].Id`; `now` is
+      `factory.Clock.GetUtcNow().UtcDateTime`.
+    - Act: `response` is `client.PatchAsJsonAsync` to the interpolated
+      `/api/batches/{created.Id}/steps/{stepId}` with a `new UpdateStepRequest(true)`.
+    - Assert: `Assert.Equal(HttpStatusCode.OK, …)`; `step` is
+      `ReadFromJsonAsync<BatchStepResponse>()`; `Assert.NotNull(step)`;
+      `Assert.Equal(now, step.DoneAt)`; then `Assert.Equal(now, …)` with
+      `(await GetBatchAsync(client, created.Id)).Steps[0].DoneAt`.
+    - Last line: delete the batch.
 
-   **Do:** `saved` is `(await GetBatchAsync(client, created.Id)).Steps[0].DoneAt`;
-   `Assert.NotNull(saved)`; then `Assert.Equal(step.DoneAt.Value, saved.Value,
-   TimeSpan.FromMilliseconds(1))`. Last line: delete the batch.
+    **Why:** step ids come from the database, so the test asks the API for one instead of
+    guessing it; the round brackets make the `await` finish before `.Steps` is read. `now` is
+    read from the same clock the endpoint uses, so the expected value is exact. The first
+    `Assert.Equal` checks the PATCH's answer, which is built from the C# object in memory; the
+    second reads the batch again, which shows what Postgres kept. That is AC1's "a reload keeps
+    both", at the API. `Assert.Equal` accepts the nullable `DoneAt` directly: `null` is simply
+    not equal to `now`.
 
-   **Why:** the PATCH's answer is built from the C# object in memory; only a second read shows
-   what Postgres kept. That is AC1's "a reload keeps both", at the API. The third argument of
-   this `Assert.Equal` overload is a **precision**: two times closer than that count as equal.
+    **See it fail:**
+    - Remove the `.AsTracking()` line from `UpdateStep` for a moment. Measured: *Assert.Equal()
+      Failure: Values differ · Expected: 2026-12-05T14:00:00.0000000Z · Actual: null*, from the
+      second assert. The first passes: the answer has a time, but nothing was saved. This is the
+      trap from lesson step 3d, now caught by a test. Undo it.
+    - Put `DateTime.UtcNow` back instead of the clock for a moment. Measured: *Expected:
+      2026-12-05T14:00:00.0000000Z · Actual: 2026-12-05T19:11:30.2152910Z*: the endpoint is
+      not using the injected clock. Undo it.
 
-   **Watch out:** the same `Assert.Equal` without the precision. Measured: *Assert.Equal()
-   Failure: Values differ · Expected: 2026-12-05T17:35:07.7385007Z · Actual:
-   2026-12-05T17:35:07.7385000Z*. Postgres dropped the last digit (the resolution from the
-   reading list). The two values are the same moment as far as the app cares.
+    **Check yourself:** `git diff app/api/` is empty; *Passed: 23*.
 
-   **Watch out:** `saved!.Value` instead of `Assert.NotNull(saved)` first. When nothing was
-   saved, the test then ends with *System.InvalidOperationException : Nullable object must have
-   a value.*, which does not say what went wrong.
+    **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
+    `test that ticking a step saves the time`.
 
-   **7e. See it fail.**
+11. **T4: `done: false` clears the time.**
 
-   **Do:** remove the `.AsTracking()` line from `UpdateStep` for a moment, run the test, undo.
+    **Do:** a `[Fact]`, `UpdateStep_DoneFalse_ClearsDoneAt`:
+    - Arrange: `client`, `created` and `stepId` as in T3; `url` is the interpolated step URL;
+      `await client.PatchAsJsonAsync(url, new UpdateStepRequest(true))`, so the step is ticked.
+    - Act: `response` is the same PATCH with `false`.
+    - Assert: `HttpStatusCode.OK`; `step` read as in T3; `Assert.NotNull(step)`;
+      `Assert.Null(step.DoneAt)`; then `Assert.Null` on
+      `(await GetBatchAsync(client, created.Id)).Steps[0].DoneAt`. Last line: delete the batch.
 
-   **Why:** measured: *Assert.NotNull() Failure: Value of type 'Nullable&lt;DateTime&gt;' does
-   not have a value*, from 7d. 7c still passes: the answer has a time, but nothing was saved.
-   This is the trap from lesson step 3d, now caught by a test.
+    **Why:** untick only means something for a ticked step, so ticking is part of the arrange.
+    The `url` variable is there because the test uses it twice.
 
-   **Check yourself:** `git diff app/api/` is empty; *Passed: 23*.
+    **See it fail:** in `UpdateStep`, make the `if`'s body set `step.DoneAt` to
+    `timeProvider.GetUtcNow().UtcDateTime` without the ternary, for a moment (round 1's bug).
+    Measured: *Assert.Null() Failure: Value of type 'Nullable&lt;DateTime&gt;' has a value ·
+    Expected: null · Actual: 2026-12-05T14:00:00.0000000Z*: the fixed clock's time. Undo it.
 
-   **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
-   `test that ticking a step saves the time`.
+    **Check yourself:** `git diff app/api/` is empty; *Passed: 24*.
 
-8. **T4: `done: false` clears the time.**
+    **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
+    `test that unticking clears the time`.
 
-   **Do:** a `[Fact]`, `UpdateStep_DoneFalse_ClearsDoneAt`:
-   - Arrange: `client`, `created` and `stepId` as in T3; `url` is the interpolated step URL;
-     `await client.PatchAsJsonAsync(url, new UpdateStepRequest(true))`, so the step is ticked.
-   - Act: `response` is the same PATCH with `false`.
-   - Assert: `HttpStatusCode.OK`; `step` read as in T3; `Assert.NotNull(step)`;
-     `Assert.Null(step.DoneAt)`; then `Assert.Null` on
-     `(await GetBatchAsync(client, created.Id)).Steps[0].DoneAt`. Last line: delete the batch.
-
-   **Why:** untick only means something for a ticked step, so ticking is part of the arrange.
-   The `url` variable is there because the test uses it twice.
-
-   **See it fail:** in `UpdateStep`, make the `if`'s body `step.DoneAt = DateTime.UtcNow;`
-   for a moment (round 1's bug). Measured: *Assert.Null() Failure: Value of type
-   'Nullable&lt;DateTime&gt;' has a value · Expected: null · Actual:
-   2026-12-05T17:34:36.7348428Z*. Undo it.
-
-   **Check yourself:** `git diff app/api/` is empty; *Passed: 24*.
-
-   **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
-   `test that unticking clears the time`.
-
-9. **T5: a step of another batch gives 404.**
+12. **T5: a step of another batch gives 404.**
 
     **Do:** a `[Fact]`, `UpdateStep_StepOfAnotherBatch_Returns404Problem`:
     - Arrange: `first` and `second` are two `CreateTestBatchAsync` calls; `stepOfSecond` is the
@@ -355,7 +412,7 @@ apart from the test file) is empty before you commit.
     **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
     `test that a step of another batch gives 404`.
 
-10. **C1: ticking a step shows a time and moves the count.**
+13. **C1: ticking a step shows a time and moves the count.**
 
     **Read first (10 minutes).**
     - [Testing Library, `ByRole`](https://testing-library.com/docs/queries/byrole):
@@ -366,7 +423,7 @@ apart from the test file) is empty before you commit.
     - [MSW, reading the request body](https://mswjs.io/docs/http/intercepting-requests/body):
       you used `request.json()` in `batches.test.tsx`; the same works in an `http.patch`.
 
-    **10a. The file and the test data.**
+    **13a. The file and the test data.**
 
     **Do:** a new file `app/web/src/features/batches/batchPage.test.tsx`. In it, three consts:
     - `mashIn`, typed `BatchStep`: `id: 101`, `position: 0`, `title: 'Mash in'`, `planned` with
@@ -378,14 +435,14 @@ apart from the test file) is empty before you commit.
       `status: 'plan'`, `og: 1.0402`, `fg: 1.008`, `abv: 4.1`, `ibu: 38.3`, `srm: 5.6`,
       `items` with four empty lists, `steps: [mashIn, boil]`.
 
-    Then a `describe('batch page', …)` holding the tests of steps 10–12.
+    Then a `describe('batch page', …)` holding the tests of steps 13–15.
 
     **Why:** a test file per page keeps `batches.test.tsx` about the list and the form. Two steps
     are the smallest list where a count can be wrong ("1/2", not "1/1"). Typing the consts with
     your own types means a missing field is a type error here, the same check as in your
     `batches.test.tsx`. Import the types as type imports.
 
-    **10b. Handlers that change, and the act.**
+    **13b. Handlers that change, and the act.**
 
     **Do:** an `it('ticks a step: shows its time and moves the count', async () => …)`. First, two
     `let`s: `steps`, set to `[mashIn, boil]`, and `sent` typed `unknown`. Then `server.use` with:
@@ -413,7 +470,7 @@ apart from the test file) is empty before you commit.
     test fails with *Unable to find role="heading" and name "Brew day · 1/2"*: the tick worked,
     the refetch brought back the old batch.
 
-    **10c. Assert.**
+    **13c. Assert.**
 
     **Do:** four `expect`s:
     - `await screen.findByRole('heading', { name: 'Brew day · 1/2' })` is in the document;
@@ -427,7 +484,7 @@ apart from the test file) is empty before you commit.
     your machine's zone and with `TZ=UTC`. The last `expect` is the body the API needs (lesson
     step 6a).
 
-    **10d. See it fail.**
+    **13d. See it fail.**
 
     **Do:** in `api.ts`, remove `useTickStep`'s `onSuccess` line for a moment, run
     `npm test -- --run`, then undo it.
@@ -441,7 +498,7 @@ apart from the test file) is empty before you commit.
     **Commit:** `app/web/src/features/batches/batchPage.test.tsx`, message
     `test ticking a step on the batch page`.
 
-11. **C2: a failed tick shows the message and the box goes back.**
+14. **C2: a failed tick shows the message and the box goes back.**
 
     **Do:** an `it('shows a message and unticks the box when saving fails', …)`:
     - `server.use` with `http.get('/api/batches/7', …)` returning `HttpResponse.json(batch)`, and
@@ -469,7 +526,7 @@ apart from the test file) is empty before you commit.
     **Commit:** `app/web/src/features/batches/batchPage.test.tsx`, message
     `test a failed tick on the batch page`.
 
-12. **C3: an unknown batch shows "Batch not found".**
+15. **C3: an unknown batch shows "Batch not found".**
 
     **Do:** an `it('shows "Batch not found" for an unknown batch', …)`: `server.use` with
     `http.get('/api/batches/999', …)` returning `HttpResponse.json` of `{ title: 'Not Found',
@@ -491,7 +548,7 @@ apart from the test file) is empty before you commit.
     **Commit:** `app/web/src/features/batches/batchPage.test.tsx`, message
     `test the not-found page`.
 
-13. **Run everything and ask for a test review** (say "review the tests").
+16. **Run everything and ask for a test review** (say "review the tests").
 
     **Do:** in `app/`, `dotnet build -warnaserror` and `dotnet test`; in `app/web`,
     `npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build` and
@@ -510,8 +567,11 @@ apart from the test file) is empty before you commit.
 - [ ] The three helpers (`CreateTestBatchAsync`, `DeleteBatchAsync`, `DeleteAllBatchesAsync`)
       are used by every test listed in steps 2–4, and no copy of their lines is left; *Passed: 20*
       after step 4.
-- [ ] T1–T5 at the end of `BatchEndpointsTests.cs`, reading batches with `GetBatchAsync`;
-      *Passed: 25*.
+- [ ] `UpdateStep` takes its time from the injected `TimeProvider`; `Program.cs` registers
+      `TimeProvider.System` (checked on the running API, step 7), and `ApiFactory.Clock` is fixed
+      at 2026-12-05 14:00:00 UTC.
+- [ ] T1–T5 at the end of `BatchEndpointsTests.cs`, reading batches with `GetBatchAsync`, with
+      no `DateTime.UtcNow` in any test; *Passed: 25*.
 - [ ] C1–C3 in `batchPage.test.tsx`; *Tests 18 passed*.
 - [ ] You saw each test fail once, with the break from its step, and `git diff` shows no change
       outside the two test files.
