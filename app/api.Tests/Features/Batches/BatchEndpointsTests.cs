@@ -286,9 +286,11 @@ public class BatchEndpointsTests(ApiFactory factory)
         var client = factory.CreateClient();
         var created = await CreateTestBatch(client);
         var stepId = (await GetBatch(client, created.Id)).Steps[0].Id;
+        var url = $"/api/batches/{created.Id}/steps/{stepId}";
 
+        await client.PatchAsJsonAsync(url, new UpdateStepRequest(true));
         var response =
-            await client.PatchAsJsonAsync($"/api/batches/{created.Id}/steps/{stepId}", new UpdateStepRequest(false));
+            await client.PatchAsJsonAsync(url, new UpdateStepRequest(false));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
