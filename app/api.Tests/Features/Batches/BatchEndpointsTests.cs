@@ -258,6 +258,28 @@ public class BatchEndpointsTests(ApiFactory factory)
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
     }
 
+    [Fact]
+    public async Task UpdateStep_DoneTrue_SetsDoneAtToNow()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var stepId = (await GetBatch(client, created.Id)).Steps[0].Id;
+        var now = factory.Clock.GetUtcNow().UtcDateTime;
+
+        var response =
+            await client.PatchAsJsonAsync($"/api/batches/{created.Id}/steps/{stepId}", new UpdateStepRequest(true));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var step = await response.Content.ReadFromJsonAsync<BatchStepResponse>();
+        Assert.NotNull(step);
+
+        Assert.Equal(now, step.DoneAt);
+        Assert.Equal(now, (await GetBatch(client, created.Id)).Steps[0].DoneAt);
+
+        await DeleteBatch(created.Id);
+    }
+
     private async Task<BatchResponse> CreateTestBatch(HttpClient client)
     {
         long recipeId;
