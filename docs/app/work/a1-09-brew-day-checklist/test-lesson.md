@@ -13,11 +13,11 @@
 | C2 | A failed tick shows the message and the box goes back | AC4 | component | The part that only the page decides: `isPending`, `variables`, `onSuccess` |
 | C3 | An unknown batch shows "Batch not found" | AC3 | component | That a 404 is an answer, not an error: thrown, it would be retried and the page would say "Loading..." |
 
-Before the new tests, four helpers are extracted from the existing
+Before the new tests, three helpers are extracted from the existing
 `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, because their lines are repeated there
-today and the new tests need them too (steps 2–5); the existing tests switch to them and stay
+today and the new tests need them too (steps 2–4); the existing tests switch to them and stay
 green. T1–T5 then go at the end of that file. C1–C3 go in a new file
-`app/web/src/features/batches/batchPage.test.tsx`, with one helper for the two tests that tick.
+`app/web/src/features/batches/batchPage.test.tsx`.
 Tests today: API 20, web 15. After this lesson: API 25, web 18.
 
 What not to test, and why:
@@ -83,7 +83,7 @@ apart from the test file) is empty before you commit.
    it needs the class's `factory`.
 
    **Watch out:** emptying the table (`ExecuteDeleteAsync()` on all batches) inside the helper.
-   T5 (step 10) creates two batches, so the second call would delete the first, and the test
+   T5 (step 9) creates two batches, so the second call would delete the first, and the test
    would check a batch that no longer exists. A test that needs an empty table says so itself
    (step 4).
 
@@ -101,7 +101,9 @@ apart from the test file) is empty before you commit.
      and `OG`, not only its id, and it checks its own brew date, 2026-11-29, on every step.
    - `CreateBatch_RecipeWithoutProcess_Returns400Problem`, `CreateBatch_UnknownRecipe_Returns404Problem`
      and `CreateBatch_WithoutNameAndBrewDate_Returns400PerField` (178, 192, 212): they post a
-     request that must fail, so the helper's `Created` check is wrong for them.
+     request that must fail, so the helper's `Created` check is wrong for them. The two of them
+     that look up the recipe without a process (168–174, 202–208) share those seven lines, but
+     only twice, which is not enough to extract.
 
    **Why:** once the helper exists, a copy left behind is a second place to fix next time, so
    every place switches in the same commit. `BatchResponse` carries the `RecipeId`, so
@@ -155,23 +157,7 @@ apart from the test file) is empty before you commit.
    **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
    `extract a helper that empties the batch table`.
 
-5. **Extract `RecipeIdWithoutProcessAsync`, and switch two tests to it.**
-
-   **Do:** a `private async Task<long> RecipeIdWithoutProcessAsync()`: in an `await using var
-   scope`, get the context and return `context.Recipes`, `Where` `r.Process == null`, `Select`
-   the `Id`, `SingleAsync`. Use it as the first line of
-   `CreateBatch_RecipeWithoutProcess_Returns400Problem` (168–174) and
-   `CreateBatch_WithoutNameAndBrewDate_Returns400PerField` (202–208); their scope and context go.
-
-   **Why:** the same seven lines, twice; the name says which recipe the test needs and why it
-   fails.
-
-   **Check yourself:** *Passed: 20*.
-
-   **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
-   `extract the recipe-without-process lookup`.
-
-6. **T1: a batch is read back with its items by kind and its steps.**
+5. **T1: a batch is read back with its items by kind and its steps.**
 
    **Read first (10 minutes).**
    - [`HttpClientJsonExtensions`](https://learn.microsoft.com/dotnet/api/system.net.http.json.httpclientjsonextensions):
@@ -181,7 +167,7 @@ apart from the test file) is empty before you commit.
      the first example. `["a", "b"]` makes a list wherever a list is expected, here as
      `Assert.Equal`'s expected value.
 
-   **6a. `GetBatchAsync`.**
+   **5a. `GetBatchAsync`.**
 
    **Do:** next to the other helpers, a `private static async Task<BatchDetailResponse>
    GetBatchAsync(HttpClient client, long id)`: `batch` is `client.GetFromJsonAsync<BatchDetailResponse>`
@@ -191,17 +177,17 @@ apart from the test file) is empty before you commit.
    T3, T4 and T5. `GetFromJsonAsync` sends the GET and reads the JSON into your C# record in one
    call; reading the API's own type means a renamed property is a compile error here, not a
    silent `null`. `static`: it needs nothing from the class, only the client it is given. No
-   existing test reads a batch by id, so there is nothing to switch. Until 6b uses it, it is
+   existing test reads a batch by id, so there is nothing to switch. Until 5b uses it, it is
    unused; that is no error in C#.
 
-   **6b. Arrange and act.**
+   **5b. Arrange and act.**
 
    **Do:** a `[Fact]`, `public async Task
    GetBatch_AfterCreate_ReturnsItsItemsByKindAndItsBrewDaySteps()`: `client` is
    `factory.CreateClient()`; `created` is `await CreateTestBatchAsync(client)`; `batch` is
    `await GetBatchAsync(client, created.Id)`.
 
-   **6c. Assert.**
+   **5c. Assert.**
 
    **Do:** in this order:
    - `Assert.Equal("Test name 1", batch.Name)`;
@@ -220,7 +206,7 @@ apart from the test file) is empty before you commit.
    inside a group ("What not to test"). The positions 0 to 13 prove three things at once: there
    are 14 steps, they come in order, and none is missing. A new batch has nothing ticked yet.
 
-   **6d. See it fail.**
+   **5d. See it fail.**
 
    **Do:** in `BatchEndpoints.cs`, change `.Include(b => b.Items).ThenInclude(i =>
    i.Ingredient)` to `.Include(b => b.Items)` for a moment, run `dotnet test`, then undo it.
@@ -235,7 +221,7 @@ apart from the test file) is empty before you commit.
    **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
    `test reading a batch with its items and steps`.
 
-7. **T2: an unknown batch gives 404.**
+6. **T2: an unknown batch gives 404.**
 
    **Do:** a `[Fact]`, `GetBatch_UnknownId_Returns404Problem`: `client.GetAsync` of
    `/api/batches/` and `long.MaxValue`; then the two asserts of your
@@ -257,14 +243,14 @@ apart from the test file) is empty before you commit.
    **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
    `test that an unknown batch gives 404`.
 
-8. **T3: `done: true` sets the time to now, and it is saved.**
+7. **T3: `done: true` sets the time to now, and it is saved.**
 
    **Read first (5 minutes).**
    - [PostgreSQL date/time types](https://www.postgresql.org/docs/current/datatype-datetime.html):
      the first table, the *Resolution* column. A `timestamptz` keeps microseconds; a .NET
      `DateTime` keeps tenths of a microsecond.
 
-   **8a. Arrange.**
+   **7a. Arrange.**
 
    **Do:** a `[Fact]`, `UpdateStep_DoneTrue_SetsDoneAtToNow`: `client`, `created` as in T1;
    then `stepId` is `(await GetBatchAsync(client, created.Id)).Steps[0].Id`.
@@ -272,7 +258,7 @@ apart from the test file) is empty before you commit.
    **Why:** step ids come from the database, so the test asks the API for one instead of
    guessing it. The round brackets make the `await` finish before `.Steps` is read.
 
-   **8b. Act between two clock readings.**
+   **7b. Act between two clock readings.**
 
    **Do:** `before` is `DateTime.UtcNow`; `response` is `client.PatchAsJsonAsync` to the
    interpolated `/api/batches/{created.Id}/steps/{stepId}` with a `new
@@ -283,7 +269,7 @@ apart from the test file) is empty before you commit.
    inside the test process (that is what `WebApplicationFactory` does), so both use the same
    clock.
 
-   **8c. Assert the answer.**
+   **7c. Assert the answer.**
 
    **Do:** `Assert.Equal(HttpStatusCode.OK, …)`; `step` is
    `ReadFromJsonAsync<BatchStepResponse>()`; `Assert.NotNull(step?.DoneAt)`; then
@@ -292,7 +278,7 @@ apart from the test file) is empty before you commit.
    **Why:** `Assert.InRange(value, low, high)` passes when `low ≤ value ≤ high`. It is the
    assert for "somewhere in this window".
 
-   **8d. Assert it was saved.**
+   **7d. Assert it was saved.**
 
    **Do:** `saved` is `(await GetBatchAsync(client, created.Id)).Steps[0].DoneAt`;
    `Assert.NotNull(saved)`; then `Assert.Equal(step.DoneAt.Value, saved.Value,
@@ -311,12 +297,12 @@ apart from the test file) is empty before you commit.
    saved, the test then ends with *System.InvalidOperationException : Nullable object must have
    a value.*, which does not say what went wrong.
 
-   **8e. See it fail.**
+   **7e. See it fail.**
 
    **Do:** remove the `.AsTracking()` line from `UpdateStep` for a moment, run the test, undo.
 
    **Why:** measured: *Assert.NotNull() Failure: Value of type 'Nullable&lt;DateTime&gt;' does
-   not have a value*, from 8d. 8c still passes: the answer has a time, but nothing was saved.
+   not have a value*, from 7d. 7c still passes: the answer has a time, but nothing was saved.
    This is the trap from lesson step 3d, now caught by a test.
 
    **Check yourself:** `git diff app/api/` is empty; *Passed: 23*.
@@ -324,7 +310,7 @@ apart from the test file) is empty before you commit.
    **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
    `test that ticking a step saves the time`.
 
-9. **T4: `done: false` clears the time.**
+8. **T4: `done: false` clears the time.**
 
    **Do:** a `[Fact]`, `UpdateStep_DoneFalse_ClearsDoneAt`:
    - Arrange: `client`, `created` and `stepId` as in T3; `url` is the interpolated step URL;
@@ -347,7 +333,7 @@ apart from the test file) is empty before you commit.
    **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
    `test that unticking clears the time`.
 
-10. **T5: a step of another batch gives 404.**
+9. **T5: a step of another batch gives 404.**
 
     **Do:** a `[Fact]`, `UpdateStep_StepOfAnotherBatch_Returns404Problem`:
     - Arrange: `first` and `second` are two `CreateTestBatchAsync` calls; `stepOfSecond` is the
@@ -369,7 +355,7 @@ apart from the test file) is empty before you commit.
     **Commit:** `app/api.Tests/Features/Batches/BatchEndpointsTests.cs`, message
     `test that a step of another batch gives 404`.
 
-11. **C1: ticking a step shows a time and moves the count.**
+10. **C1: ticking a step shows a time and moves the count.**
 
     **Read first (10 minutes).**
     - [Testing Library, `ByRole`](https://testing-library.com/docs/queries/byrole):
@@ -380,7 +366,7 @@ apart from the test file) is empty before you commit.
     - [MSW, reading the request body](https://mswjs.io/docs/http/intercepting-requests/body):
       you used `request.json()` in `batches.test.tsx`; the same works in an `http.patch`.
 
-    **11a. The file and the test data.**
+    **10a. The file and the test data.**
 
     **Do:** a new file `app/web/src/features/batches/batchPage.test.tsx`. In it, three consts:
     - `mashIn`, typed `BatchStep`: `id: 101`, `position: 0`, `title: 'Mash in'`, `planned` with
@@ -392,33 +378,14 @@ apart from the test file) is empty before you commit.
       `status: 'plan'`, `og: 1.0402`, `fg: 1.008`, `abv: 4.1`, `ibu: 38.3`, `srm: 5.6`,
       `items` with four empty lists, `steps: [mashIn, boil]`.
 
-    Then a `describe('batch page', …)` holding the tests of steps 11–13.
+    Then a `describe('batch page', …)` holding the tests of steps 10–12.
 
     **Why:** a test file per page keeps `batches.test.tsx` about the list and the form. Two steps
     are the smallest list where a count can be wrong ("1/2", not "1/1"). Typing the consts with
     your own types means a missing field is a type error here, the same check as in your
     `batches.test.tsx`. Import the types as type imports.
 
-    **11b. The helper `openBatchAndTickMashIn`.**
-
-    **Do:** at the bottom of the file, after the `describe`, an `async function
-    openBatchAndTickMashIn()`, no parameters: `renderApp('/batches/7')`; `user` is
-    `userEvent.setup()`; then `await user.click` on `await screen.findByRole('checkbox', { name:
-    /^Mash in/ })`.
-
-    **Why:** C1 and C2 both open the batch and tick *Mash in*; these three lines are the whole
-    "act" of both, so the extraction comes before the first test uses it. It is a plain function
-    in this file, like `fillOutCreateBatchForm` at the bottom of `batches.test.tsx` (line 132):
-    only this file needs it. A **function declaration** can be called from code above it, so the
-    tests stay at the top. `findByRole` waits for the page to load the batch. The checkbox's
-    **accessible name** is all the text of its `<label>`, run together: *Mash inGrist 3.7 kg*
-    (measured in jsdom). `/^Mash in/` means "starts with *Mash in*", so the helper does not
-    depend on the planned values. Until 11c calls it, ESLint reports *'openBatchAndTickMashIn' is defined but never used* (measured); 11c fixes it.
-
-    **Watch out:** `{ name: 'Mash in' }` as a string. A string has to match the whole name.
-    Measured: *Unable to find role="checkbox" and name "Mash in"*.
-
-    **11c. Handlers that change, and the act.**
+    **10b. Handlers that change, and the act.**
 
     **Do:** an `it('ticks a step: shows its time and moves the count', async () => …)`. First, two
     `let`s: `steps`, set to `[mashIn, boil]`, and `sent` typed `unknown`. Then `server.use` with:
@@ -428,18 +395,25 @@ apart from the test file) is empty before you commit.
       `await request.json()`; `ticked` is `mashIn` spread with `doneAt: '2026-12-05T13:56:00Z'`;
       set `steps` to `[ticked, boil]`; return `HttpResponse.json(ticked)`.
 
-    Then `await openBatchAndTickMashIn();`.
+    Then `renderApp('/batches/7')`; `user` is `userEvent.setup()`; then `await user.click` on
+    `await screen.findByRole('checkbox', { name: /^Mash in/ })`.
 
     **Why:** the page refetches the batch after a tick (your `onSuccess`). A fake API that always
     answers the same batch would answer the old, unticked one. So the PATCH handler changes
     `steps`, and the GET handler reads it each time it runs, like a tiny database. Your
-    `batches.test.tsx` does the same with `batches` in its create test.
+    `batches.test.tsx` does the same with `batches` in its create test. `findByRole` waits for
+    the page to load the batch. The checkbox's **accessible name** is all the text of its
+    `<label>`, run together: *Mash inGrist 3.7 kg* (measured in jsdom). `/^Mash in/` means
+    "starts with *Mash in*", so the test does not depend on the planned values.
+
+    **Watch out:** `{ name: 'Mash in' }` as a string. A string has to match the whole name.
+    Measured: *Unable to find role="checkbox" and name "Mash in"*.
 
     **Watch out:** the GET returning `batch` instead of the spread with `steps`. Measured: the
     test fails with *Unable to find role="heading" and name "Brew day · 1/2"*: the tick worked,
     the refetch brought back the old batch.
 
-    **11d. Assert.**
+    **10c. Assert.**
 
     **Do:** four `expect`s:
     - `await screen.findByRole('heading', { name: 'Brew day · 1/2' })` is in the document;
@@ -451,10 +425,9 @@ apart from the test file) is empty before you commit.
     the rest is on screen and `getBy` is enough. `/^\d{2}:\d{2}/` is "two digits, a colon, two
     digits" at the start: a time, in any language and time zone. Measured: the test passes with
     your machine's zone and with `TZ=UTC`. The last `expect` is the body the API needs (lesson
-    step 6a). The checkbox query stays written out in the asserts: one line that reads as what
-    it checks.
+    step 6a).
 
-    **11e. See it fail.**
+    **10d. See it fail.**
 
     **Do:** in `api.ts`, remove `useTickStep`'s `onSuccess` line for a moment, run
     `npm test -- --run`, then undo it.
@@ -468,13 +441,13 @@ apart from the test file) is empty before you commit.
     **Commit:** `app/web/src/features/batches/batchPage.test.tsx`, message
     `test ticking a step on the batch page`.
 
-12. **C2: a failed tick shows the message and the box goes back.**
+11. **C2: a failed tick shows the message and the box goes back.**
 
     **Do:** an `it('shows a message and unticks the box when saving fails', …)`:
     - `server.use` with `http.get('/api/batches/7', …)` returning `HttpResponse.json(batch)`, and
       `http.patch('/api/batches/7/steps/101', …)` returning `new HttpResponse(null, { status:
       502 })`;
-    - `await openBatchAndTickMashIn();`
+    - render, `userEvent.setup()` and the click on *Mash in*, as in C1;
     - `expect(await screen.findByRole('alert'))` `toHaveTextContent('Saving the step failed:
       502')`;
     - the checkbox `.not.toBeChecked()`;
@@ -496,7 +469,7 @@ apart from the test file) is empty before you commit.
     **Commit:** `app/web/src/features/batches/batchPage.test.tsx`, message
     `test a failed tick on the batch page`.
 
-13. **C3: an unknown batch shows "Batch not found".**
+12. **C3: an unknown batch shows "Batch not found".**
 
     **Do:** an `it('shows "Batch not found" for an unknown batch', …)`: `server.use` with
     `http.get('/api/batches/999', …)` returning `HttpResponse.json` of `{ title: 'Not Found',
@@ -504,8 +477,8 @@ apart from the test file) is empty before you commit.
     `expect(await screen.findByRole('heading', { name: 'Batch not found' }))` is in the document.
 
     **Why:** the body is shaped like your API's problem answer; `fetchBatch` looks only at the
-    status, so the body does not matter, but a realistic one keeps the test honest. No click, so
-    no helper: the page decides this on its own.
+    status, so the body does not matter, but a realistic one keeps the test honest. No click: the
+    page decides this on its own.
 
     **See it fail:** in `api.ts`, remove `fetchBatch`'s `if` on `404` for a moment. Measured:
     *Unable to find role="heading" and name "Batch not found"*; the printed page says
@@ -518,7 +491,7 @@ apart from the test file) is empty before you commit.
     **Commit:** `app/web/src/features/batches/batchPage.test.tsx`, message
     `test the not-found page`.
 
-14. **Run everything and ask for a test review** (say "review the tests").
+13. **Run everything and ask for a test review** (say "review the tests").
 
     **Do:** in `app/`, `dotnet build -warnaserror` and `dotnet test`; in `app/web`,
     `npm run lint`, `npm run typecheck`, `npm test -- --run`, `npm run build` and
@@ -534,13 +507,12 @@ apart from the test file) is empty before you commit.
 
 ## Before you ask for a test review
 
-- [ ] The four helpers (`CreateTestBatchAsync`, `DeleteBatchAsync`, `DeleteAllBatchesAsync`,
-      `RecipeIdWithoutProcessAsync`) are used by every test listed in steps 2–5, and no copy of
-      their lines is left; *Passed: 20* after step 5.
+- [ ] The three helpers (`CreateTestBatchAsync`, `DeleteBatchAsync`, `DeleteAllBatchesAsync`)
+      are used by every test listed in steps 2–4, and no copy of their lines is left; *Passed: 20*
+      after step 4.
 - [ ] T1–T5 at the end of `BatchEndpointsTests.cs`, reading batches with `GetBatchAsync`;
       *Passed: 25*.
-- [ ] C1–C3 in `batchPage.test.tsx`, C1 and C2 through `openBatchAndTickMashIn`; *Tests 18
-      passed*.
+- [ ] C1–C3 in `batchPage.test.tsx`; *Tests 18 passed*.
 - [ ] You saw each test fail once, with the break from its step, and `git diff` shows no change
       outside the two test files.
 - [ ] Every API test deletes the batches it made.

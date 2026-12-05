@@ -187,7 +187,8 @@ user knows from .NET:
 While preparing a lesson or a test lesson, before writing its steps, look for code worth
 extracting (decided 2026-12-05, a1-09):
 
-- **What to look for.** The same lines written more than once: in the code the ticket will add,
+- **What to look for.** The same lines written three times or more (twice does not count, and
+  is left as it is): in the code the ticket will add,
   between the ticket's code and code that already exists, or several times in existing code the
   ticket touches (a scope that looks up a recipe in every test, the same `fetch` and error check
   in every API function). Also a block that is written once but reads better behind a name (a
