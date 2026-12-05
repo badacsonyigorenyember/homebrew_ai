@@ -182,6 +182,33 @@ user knows from .NET:
 - **Watch-outs from real mistakes:** the errors the user actually hit in earlier UI tickets, each
   measured, go into later lessons where the same construct comes back.
 
+### Extractions
+
+While preparing a lesson or a test lesson, before writing its steps, look for code worth
+extracting (decided 2026-12-05, a1-09):
+
+- **What to look for.** The same lines written more than once: in the code the ticket will add,
+  between the ticket's code and code that already exists, or several times in existing code the
+  ticket touches (a scope that looks up a recipe in every test, the same `fetch` and error check
+  in every API function). Also a block that is written once but reads better behind a name (a
+  long condition, a calculation in the middle of JSX).
+- **One step per extraction**, placed before its first use: it creates the extraction, and later
+  steps use it. The step names the form and says why that one: a private method or local
+  function in the same class or file when only that file needs it; an extension method (C#) or
+  an exported function in its own module (TypeScript) when it belongs to a type or is used from
+  several files. It gives the name and the signature, as any code step does, never the body.
+- **Every place it fits, listed.** The step lists every place the extraction can replace, as
+  `file:line` and what it replaces there: the ticket's own new code and the existing code. The
+  existing places are switched in the same step ("Change a thing together with everything it
+  breaks"), so the commit leaves no copy behind. A place left as it is gets its reason in the
+  list.
+- **Measured, not guessed.** Each listed place is found by searching the code, not from memory,
+  and the step's *Check yourself* includes the build and tests passing after the switch.
+
+Readable over optimal (PROJECT.md §6.8) still holds: an extraction has to make the code easier to
+follow, with a name that says what it does. No generic helper with options or flags for cases
+the code does not have.
+
 ## `test-lesson.md`: its parts, in this order
 
 ```markdown
@@ -200,7 +227,9 @@ in the step that first uses them. The first step for each test is to see it fail
 the behaviour exists, or break the code briefly). Writing a test is a code step: follow "Code
 steps" above (read first, one new piece per sub-step, checked error messages) and "Every step is a
 commit": the hook runs the tests, so seeing a test fail happens inside the step, and the step
-commits it only once it passes.
+commits it only once it passes. "Extractions" above holds for test code too: a repeated arrange
+block, cleanup or query becomes a helper (or an extension method, such as one on the test
+factory), and its step lists every existing test that switches to it.
 
 ## Before you ask for a test review
 Checklist.
