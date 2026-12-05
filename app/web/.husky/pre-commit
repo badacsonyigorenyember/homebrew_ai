@@ -14,7 +14,13 @@ staged=$(git diff --cached --name-only)
 if echo "$staged" | grep -qE '^(app/api/|app/api\.Tests/|app/HomebrewApp\.slnx|app/\.editorconfig|db/)'; then
   echo "pre-commit: API checks"
   cd "$root/app"
-  dotnet format HomebrewApp.slnx --verify-no-changes
+  # dotnet format fixes the files in the working tree; the staged C# files are added again so
+  # the fixes go into this commit. Unstaged files it fixes stay unstaged.
+  staged_cs=$(git diff --cached --name-only --diff-filter=ACMR -- '*.cs')
+  dotnet format HomebrewApp.slnx
+  if [ -n "$staged_cs" ]; then
+    (cd "$root" && git add $staged_cs)
+  fi
   dotnet build HomebrewApp.slnx -warnaserror
   dotnet test HomebrewApp.slnx --no-build
 fi

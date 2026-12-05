@@ -17,7 +17,7 @@ namespace HomebrewApp.Tests.Features.Batches;
 [Collection(nameof(ApiCollection))]
 public class BatchEndpointsTests(ApiFactory factory)
 {
-    private static readonly JsonSerializerOptions s_plannedOptions = new JsonSerializerOptions
+    private static readonly JsonSerializerOptions s_plannedOptions = new()
     {
         PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
         RespectRequiredConstructorParameters = true
@@ -26,111 +26,53 @@ public class BatchEndpointsTests(ApiFactory factory)
     [Fact]
     public async Task CreateBatch_TwiceOnEmptyTable_NumbersOneAndTwo()
     {
-        long recipeId;
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-            await context.Batches.ExecuteDeleteAsync();
-
-            recipeId = await context.Recipes
-                .Where(r => r.Process != null)
-                .Select(r => r.Id)
-                .SingleAsync();
-        }
+        await DeleteAllBatches();
 
         var client = factory.CreateClient();
 
-        var response1 = await client.PostAsJsonAsync("/api/batches",
-            new CreateBatchRequest(recipeId, "Test name 1", new DateOnly(2026, 11, 25)));
-        var response2 = await client.PostAsJsonAsync("/api/batches",
-            new CreateBatchRequest(recipeId, "Test name 2", new DateOnly(2026, 11, 25)));
+        var first = await CreateTestBatch(client);
+        var second = await CreateTestBatch(client);
 
-        Assert.Equal(HttpStatusCode.Created, response1.StatusCode);
-        Assert.Equal(HttpStatusCode.Created, response2.StatusCode);
-
-        var batchResponse1 = await response1.Content.ReadFromJsonAsync<BatchResponse>();
-        var batchResponse2 = await response2.Content.ReadFromJsonAsync<BatchResponse>();
-
-        Assert.Equal(1, batchResponse1?.Number);
-        Assert.Equal(2, batchResponse2?.Number);
+        Assert.Equal(1, first.Number);
+        Assert.Equal(2, second.Number);
     }
 
     [Fact]
     public async Task CreateBatch_FromRecipe_CopiesItems()
     {
-        long recipeId;
-        IEnumerable<(long Id, long? IngredientId, string RawName, string Usage, decimal? TimeMin, decimal? Percentage,
-            decimal Amount, string Unit)> recipeItems;
+        await DeleteAllBatches();
+
+        var batch = await CreateTestBatch(factory.CreateClient());
+
         await using (var scope = factory.Services.CreateAsyncScope())
         {
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-            await context.Batches.ExecuteDeleteAsync();
-
-            recipeId = await context.Recipes
-                .Where(r => r.Process != null)
-                .Select(r => r.Id)
-                .SingleAsync();
 
             var rawRecipeItems = await context.RecipeItems
-                .Where(ri => ri.RecipeId == recipeId)
+                .Where(ri => ri.RecipeId == batch.RecipeId)
                 .OrderBy(ri => ri.Id)
                 .ToListAsync();
-            recipeItems = rawRecipeItems.Select(ri => (ri.Id, ri.IngredientId, ri.RawName, ri.Usage, ri.TimeMin,
+            var recipeItems = rawRecipeItems.Select(ri => (ri.Id, ri.IngredientId, ri.RawName, ri.Usage, ri.TimeMin,
                 ri.Percentage, ri.Amount, ri.Unit));
-        }
-
-        var client = factory.CreateClient();
-
-        var response = await client.PostAsJsonAsync("/api/batches",
-            new CreateBatchRequest(recipeId, "Test name 1", new DateOnly(2026, 11, 25)));
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-
-        var batchResponse = await response.Content.ReadFromJsonAsync<BatchResponse>();
-
-        Assert.NotNull(batchResponse);
-
-        await using (var scope = factory.Services.CreateAsyncScope())
-        {
-            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
             var rawBatchItems = await context.BatchItems
-                .Where(bi => bi.BatchId == batchResponse.Id)
+                .Where(bi => bi.BatchId == batch.Id)
                 .OrderBy(bi => bi.SourceItemId)
                 .ToListAsync();
             var batchItems = rawBatchItems.Select(bi => ((long)bi.SourceItemId!, bi.IngredientId, bi.RawName, bi.Usage,
                 bi.TimeMin, bi.Percentage, bi.Amount, bi.Unit));
 
             Assert.Equal(recipeItems, batchItems);
-
-            await context.Batches.Where(b => b.Id == batchResponse.Id).ExecuteDeleteAsync();
         }
+
+        await DeleteBatch(batch.Id);
     }
 
     [Fact]
     public async Task CreateBatch_RecipeItemChangedAfterwards_BatchItemKeepsItsValue()
     {
-        await using var scope = factory.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        long recipeId = await context.Recipes
-            .Where(r => r.Process != null)
-            .Select(r => r.Id)
-            .SingleAsync();
-
-        var client = factory.CreateClient();
-
-        var response = await client.PostAsJsonAsync("/api/batches",
-            new CreateBatchRequest(recipeId, "Test name 1", new DateOnly(2026, 11, 25)));
-
-        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
-
-        var batchResponse = await response.Content.ReadFromJsonAsync<BatchResponse>();
-        var item = batchResponse?.Items.First();
-        Assert.NotNull(batchResponse);
-        Assert.NotNull(item);
+        var batch = await CreateTestBatch(factory.CreateClient());
+        var item = batch.Items.First();
         Assert.NotNull(item.SourceItemId);
 
         await using var conn = new NpgsqlConnection(factory.AdminConnectionString);
@@ -158,8 +100,7 @@ public class BatchEndpointsTests(ApiFactory factory)
         }
 
         await transaction.RollbackAsync();
-
-        await context.Batches.Where(b => b.Id == batchResponse.Id).ExecuteDeleteAsync();
+        await DeleteBatch(batch.Id);
     }
 
     [Fact]
@@ -223,32 +164,18 @@ public class BatchEndpointsTests(ApiFactory factory)
     [Fact]
     public async Task ListBatches_AfterCreate_ContainsTheBatch()
     {
-        await using var scope = factory.Services.CreateAsyncScope();
-        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
-
-        await context.Batches.ExecuteDeleteAsync();
-
-        var recipeId = await context.Recipes
-            .Where(r => r.Process != null)
-            .Select(r => r.Id)
-            .SingleAsync();
+        await DeleteAllBatches();
 
         var client = factory.CreateClient();
 
-        var createResponse = await client.PostAsJsonAsync("/api/batches",
-            new CreateBatchRequest(recipeId, "Test name 1", new DateOnly(2026, 11, 25)));
-
-        Assert.Equal(HttpStatusCode.Created, createResponse.StatusCode);
-
-        var createContent = await createResponse.Content.ReadFromJsonAsync<BatchResponse>();
+        var batch = await CreateTestBatch(client);
 
         var listResponse = await client.GetFromJsonAsync<IEnumerable<BatchSummaryResponse>>("/api/batches");
 
-        Assert.NotNull(createContent);
         Assert.NotNull(listResponse);
-        Assert.Contains(createContent.Id, listResponse.Select(b => b.Id));
+        Assert.Contains(batch.Id, listResponse.Select(b => b.Id));
 
-        await context.Batches.Where(b => b.Id == createContent.Id).ExecuteDeleteAsync();
+        await DeleteBatch(batch.Id);
     }
 
     [Fact]
@@ -273,8 +200,8 @@ public class BatchEndpointsTests(ApiFactory factory)
             new CreateBatchRequest(recipeId, "Test name 1", new DateOnly(2026, 11, 29)));
         Assert.Equal(HttpStatusCode.Created, response.StatusCode);
 
-        var batchResponse = await response.Content.ReadFromJsonAsync<BatchResponse>();
-        Assert.NotNull(batchResponse);
+        var batch = await response.Content.ReadFromJsonAsync<BatchResponse>();
+        Assert.NotNull(batch);
 
         var expected = BrewDaySteps.Generate(BrewProcess.Read(process), og);
 
@@ -282,7 +209,7 @@ public class BatchEndpointsTests(ApiFactory factory)
         {
             var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
 
-            var steps = await context.BatchSteps.Where(s => s.BatchId == batchResponse.Id)
+            var steps = await context.BatchSteps.Where(s => s.BatchId == batch.Id)
                 .OrderBy(s => s.Position)
                 .ToListAsync();
 
@@ -296,8 +223,150 @@ public class BatchEndpointsTests(ApiFactory factory)
             });
             Assert.Equal(expected.SelectMany(s => s.PlannedValues),
                 steps.SelectMany(s => JsonSerializer.Deserialize<List<PlannedValue>>(s.Planned, s_plannedOptions)!));
-
-            await context.Batches.Where(b => b.Id == batchResponse.Id).ExecuteDeleteAsync();
         }
+
+        await DeleteBatch(batch.Id);
+    }
+
+    [Fact]
+    public async Task GetBatch_AfterCreate_ReturnsItsItemsByKindAndItsBrewDaySteps()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var batch = await GetBatch(client, created.Id);
+
+        Assert.Equal("Test name 1", batch.Name);
+        Assert.Equal(["Caramel 30 Malt", "Pale Ale Malt"], batch.Items.Fermentables.Select(f => f.RawName).Order());
+        Assert.Equal(["Cascade", "Citra", "Columbus"], batch.Items.Hops.Select(h => h.RawName).Order());
+        Assert.Equal(["SafAle US-05"], batch.Items.Yeast.Select(y => y.RawName));
+        Assert.Empty(batch.Items.Extras);
+
+        Assert.Equal(Enumerable.Range(0, 14), batch.Steps.Select(s => s.Position));
+        Assert.All(batch.Steps, s => Assert.Null(s.DoneAt));
+
+        await DeleteBatch(batch.Id);
+    }
+
+    [Fact]
+    public async Task GetBatch_UnknownId_Returns404Problem()
+    {
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync($"/api/batches/{long.MaxValue}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
+    [Fact]
+    public async Task UpdateStep_DoneTrue_SetsDoneAtToNow()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var stepId = (await GetBatch(client, created.Id)).Steps[0].Id;
+        var now = factory.Clock.GetUtcNow().UtcDateTime;
+
+        var response =
+            await client.PatchAsJsonAsync($"/api/batches/{created.Id}/steps/{stepId}", new UpdateStepRequest(true));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var step = await response.Content.ReadFromJsonAsync<BatchStepResponse>();
+        Assert.NotNull(step);
+
+        Assert.Equal(now, step.DoneAt);
+        Assert.Equal(now, (await GetBatch(client, created.Id)).Steps[0].DoneAt);
+
+        await DeleteBatch(created.Id);
+    }
+
+    [Fact]
+    public async Task UpdateStep_DoneFalse_ClearsDoneAt()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var stepId = (await GetBatch(client, created.Id)).Steps[0].Id;
+        var url = $"/api/batches/{created.Id}/steps/{stepId}";
+
+        await client.PatchAsJsonAsync(url, new UpdateStepRequest(true));
+        var response =
+            await client.PatchAsJsonAsync(url, new UpdateStepRequest(false));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var step = await response.Content.ReadFromJsonAsync<BatchStepResponse>();
+        Assert.NotNull(step);
+
+        Assert.Null(step.DoneAt);
+        Assert.Null((await GetBatch(client, created.Id)).Steps[0].DoneAt);
+
+        await DeleteBatch(created.Id);
+    }
+
+    [Fact]
+    public async Task UpdateStep_StepOfAnotherBatch_Returns404Problem()
+    {
+        var client = factory.CreateClient();
+        var firstBatch = await CreateTestBatch(client);
+        var secondBatch = await CreateTestBatch(client);
+        var stepOfSecond = (await GetBatch(client, secondBatch.Id)).Steps[0].Id;
+
+        var response = await client.PatchAsJsonAsync($"/api/batches/{firstBatch.Id}/steps/{stepOfSecond}",
+            new UpdateStepRequest(true));
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        Assert.Null((await GetBatch(client, secondBatch.Id)).Steps[0].DoneAt);
+
+        await DeleteAllBatches();
+    }
+
+    private async Task<BatchResponse> CreateTestBatch(HttpClient client)
+    {
+        long recipeId;
+
+        await using (var scope = factory.Services.CreateAsyncScope())
+        {
+            var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+            recipeId = await context.Recipes
+                .Where(r => r.Process != null)
+                .Select(r => r.Id)
+                .SingleAsync();
+        }
+
+        var response = await client.PostAsJsonAsync("/api/batches",
+            new CreateBatchRequest(recipeId, "Test name 1", new DateOnly(2026, 12, 05)));
+
+        Assert.Equal(HttpStatusCode.Created, response.StatusCode);
+
+        var batch = await response.Content.ReadFromJsonAsync<BatchResponse>();
+        Assert.NotNull(batch);
+
+        return batch;
+    }
+
+    private async Task DeleteBatch(long id)
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        await context.Batches.Where(b => b.Id == id).ExecuteDeleteAsync();
+    }
+
+    private async Task DeleteAllBatches()
+    {
+        await using var scope = factory.Services.CreateAsyncScope();
+        var context = scope.ServiceProvider.GetRequiredService<AppDbContext>();
+
+        await context.Batches.ExecuteDeleteAsync();
+    }
+
+    private static async Task<BatchDetailResponse> GetBatch(HttpClient client, long id)
+    {
+        var batch = await client.GetFromJsonAsync<BatchDetailResponse>($"/api/batches/{id}");
+        Assert.NotNull(batch);
+
+        return batch;
     }
 }

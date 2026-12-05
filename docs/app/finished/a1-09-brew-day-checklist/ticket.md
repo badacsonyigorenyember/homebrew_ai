@@ -1,6 +1,6 @@
 # a1-09 · Brew-day checklist
 
-Stage: ready
+Stage: done
 Branch: `a1-09-brew-day-checklist`
 Milestone: M1 · Requirements: F4.8, F4 layout ([SYSTEM.md](../SYSTEM.md))
 Blocked by: a1-07, a1-08
@@ -34,4 +34,7 @@ ticking and a failed tick.
 
 ## Deviations
 
-None yet.
+- 2026-12-05: the PATCH reads its time from an injected `TimeProvider` (`TimeProvider.System`
+  in the app, a fixed `FakeTimeProvider` in the API tests) instead of `DateTime.UtcNow`, so the
+  tick test can expect an exact time. Decided with the user at the test stage; "true sets
+  `done_at` to now (UTC)" still holds.

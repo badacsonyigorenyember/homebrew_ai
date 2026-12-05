@@ -48,11 +48,21 @@ It uses the `http` profile in `api/Properties/launchSettings.json`: it listens o
 | Recipes that can be brewed          | `GET http://localhost:5080/api/recipes/brewable`: the recipes with a saved process, newest first                                            |
 | Batches                             | `GET http://localhost:5080/api/batches`: every batch, latest brew date first                                                                |
 | New batch                           | `POST http://localhost:5080/api/batches` with `{"recipeId": …, "name": "…", "brewDate": "yyyy-mm-dd"}`: copies the recipe into a batch with its brew-day steps |
+| One batch                           | `GET http://localhost:5080/api/batches/{id}`: the batch with its numbers, its items grouped as `fermentables`, `hops`, `yeast` and `extras`, and its brew-day steps in order |
+| Tick or untick a step               | `PATCH http://localhost:5080/api/batches/{id}/steps/{stepId}` with `{"done": true}` (sets the step's `doneAt` to now, UTC) or `{"done": false}` (clears it); answers the step. Without `done`, the step stays as it is |
 
 Errors come back as problem details (`application/problem+json`): 400 with a message per field
 when `recipeId`, `name` or `brewDate` is missing, 400 for a recipe without a process or without an
 OG, 400 when the process lacks a key the steps need (the message names the key and the object it
-belongs in, for example `'strike_l'` at `$.mash.volumes`), 404 for an unknown recipe.
+belongs in, for example `'strike_l'` at `$.mash.volumes`), 404 for an unknown recipe. Reading a
+batch: 404 for an unknown id (`There is no batch with id: …`); an id that is not a number is a
+404 with no body, because no route matches. Ticking: 404 for an unknown batch or step, or a step
+of another batch (`Batch 15 has no step with id: …`), 400 when `done` is not `true` or `false`,
+415 without `Content-Type: application/json`.
+
+The tick time comes from the `TimeProvider` registered in `api/Program.cs` (`TimeProvider.System`,
+the real clock), not from `DateTime.UtcNow`, so the tests can fix it
+([Run the API tests](#run-the-api-tests)).
 
 The brew-day steps are saved as `app.batch_step` rows, phase `brew_day`, dated the brew date, in
 order from strike water salts to pitching the yeast. Each row's `planned` holds the values copied
@@ -90,6 +100,11 @@ The list of SQL files, with why each is needed, is in `api.Tests/ApiFactory.cs`.
 `BrewDayStepsTests` checks the step generator directly against `recipe-1155-process.json` and
 uses no container.
 
+`ApiFactory` also replaces the API's clock: its `Clock`, a `FakeTimeProvider` from the
+`Microsoft.Extensions.TimeProvider.Testing` package, stands still at 2026-12-05 14:00:00 UTC, so
+a test that ticks a step knows the exact time to expect (`factory.Clock.GetUtcNow()`). All API
+tests share it, and none moves it.
+
 ## Checks before every commit
 
 The pre-commit hook (`web/.husky/pre-commit`, installed by `npm ci` in `app/web`) runs the API's
@@ -100,7 +115,7 @@ checks for `web/`, both for `.editorconfig`, and none for a commit of docs only:
 
 | Check                                                | What it does                                                                                                                         | To fix                                                                                          |
 |------------------------------------------------------|--------------------------------------------------------------------------------------------------------------------------------------|-------------------------------------------------------------------------------------------------|
-| `dotnet format HomebrewApp.slnx --verify-no-changes` | compares the C# code with `.editorconfig` (whitespace, final newlines, the style rules set to `warning` or `error`); changes nothing | run `dotnet format HomebrewApp.slnx` in `app/`, which rewrites the files, then look at the diff |
+| `dotnet format HomebrewApp.slnx`                     | rewrites the C# code to match `.editorconfig` (whitespace, final newlines, the style rules set to `warning` or `error`), then stages the `.cs` files you had staged again, so the fixes go into the commit | nothing to fix; look at the diff after the commit. A file you staged only in part (`git add -p`) goes in whole. Files you did not stage are fixed but stay unstaged |
 | `dotnet build HomebrewApp.slnx -warnaserror`         | builds both projects; a warning counts as an error (the zero-warnings rule)                                                          | fix the warning                                                                                 |
 | `dotnet test HomebrewApp.slnx --no-build`            | runs the API tests on that build, against a throwaway database container                                                             | start Docker if it is stopped; otherwise fix the test or the code                               |
 | the npm checks                                       | see [Run the web app](#run-the-web-app)                                                                                              | `npm run cleanup` in `app/web`                                                                  |
@@ -136,8 +151,15 @@ prints `http proxy error: /api/health` with `ECONNREFUSED`.
 `/batches` lists the batches from `GET /api/batches`: a table from 768 px wide, cards below
 that. Its **New Batch** button opens a dialog (full screen below 640 px) that picks a recipe from
 `GET /api/recipes/brewable`, creates the batch with `POST /api/batches`, and opens
-`/batches/<id>`, which shows only the batch's name until a1-09. A batch created there is as real
-as one from the `.http` file; delete trial batches the same way ([Run the API](#run-the-api)).
+the new batch's page. A batch created there is as real as one from the `.http` file; delete trial
+batches the same way ([Run the API](#run-the-api)).
+
+`/batches/<id>` reads the batch from `GET /api/batches/{id}`: its name, number, style and brew
+date, the OG, FG, ABV, IBU and SRM, the brew-day checklist ("Brew day · 3/14") and the recipe,
+beside the checklist from 1024 px wide and below it on narrower screens. Ticking a step's box
+sends the `PATCH`, then shows the time it was ticked; if saving fails, the row shows
+"Saving the step failed: <status>" and the box goes back. An unknown batch shows
+"Batch not found".
 
 | Script | What it does |
 |---|---|
@@ -164,4 +186,5 @@ default answers (health `ok`, an empty batch list); a request nothing answers fa
 prints `[MSW] Error: intercepted a request without a matching request handler`. A test that needs
 other data adds handlers with `server.use(…)`; `setup.ts` removes them after the test.
 `src/test/renderApp.tsx` draws the whole app, with its query client and an in-memory router, at
-the path it is given; the batch tests are in `src/features/batches/batches.test.tsx`.
+the path it is given; the batch list and form tests are in
+`src/features/batches/batches.test.tsx`, the batch page's in `src/features/batches/batchPage.test.tsx`.

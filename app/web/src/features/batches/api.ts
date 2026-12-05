@@ -54,11 +54,67 @@ export class ApiProblemError extends Error {
   }
 }
 
+export type PlannedValue = {
+  key: string;
+  label: string;
+  unit: string;
+  value: number;
+};
+
+export type BatchStep = {
+  id: number;
+  position: number;
+  title: string;
+  planned: PlannedValue[];
+  doneAt: string | null;
+};
+
+export type BatchItem = {
+  id: number;
+  sourceItemId: number | null;
+  ingredientId: number | null;
+  rawName: string;
+  usage: string;
+  timeMin: number | null;
+  percentage: number | null;
+  amount: number;
+  unit: string;
+};
+
+export type BatchItemGroups = {
+  fermentables: BatchItem[];
+  hops: BatchItem[];
+  yeast: BatchItem[];
+  extras: BatchItem[];
+};
+
+export type BatchDetail = {
+  id: number;
+  number: number;
+  name: string;
+  styleCode: string;
+  styleName: string | null;
+  brewDate: string;
+  status: BatchStatus;
+  og: number | null;
+  fg: number | null;
+  abv: number | null;
+  ibu: number | null;
+  srm: number | null;
+  items: BatchItemGroups;
+  steps: BatchStep[];
+};
+
+export type TickStepRequest = {
+  stepId: number;
+  done: boolean;
+};
+
 async function fetchBatches(): Promise<BatchSummary[]> {
   const response = await fetch('/api/batches');
 
   if (!response.ok) {
-    throw new Error(response.statusText);
+    throw new Error('Loading the batches failed: ' + response.status);
   }
 
   return response.json();
@@ -68,7 +124,7 @@ async function fetchBrewableRecipes(): Promise<BrewableRecipe[]> {
   const response = await fetch('/api/recipes/brewable');
 
   if (!response.ok) {
-    throw new Error(response.statusText);
+    throw new Error('Loading the recipes failed: ' + response.status);
   }
 
   return response.json();
@@ -86,7 +142,41 @@ async function createBatch(request: CreateBatchRequest): Promise<CreatedBatch> {
   }
 
   if (!response.ok) {
-    throw new Error(response.statusText);
+    throw new Error('Creating the batch failed: ' + response.status);
+  }
+
+  return response.json();
+}
+
+async function fetchBatch(id: number): Promise<BatchDetail | null> {
+  const response = await fetch(`/api/batches/${id}`);
+
+  if (response.status === 404) {
+    return null;
+  }
+
+  if (!response.ok) {
+    throw new Error('Loading the batch failed: ' + response.status);
+  }
+
+  return response.json();
+}
+
+async function tickStep(
+  batchId: number,
+  request: TickStepRequest,
+): Promise<BatchStep> {
+  const response = await fetch(
+    `/api/batches/${batchId}/steps/${request.stepId}`,
+    {
+      method: 'PATCH',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ done: request.done }),
+    },
+  );
+
+  if (!response.ok) {
+    throw new Error('Saving the step failed: ' + response.status);
   }
 
   return response.json();
@@ -112,5 +202,22 @@ export function useCreateBatch() {
   return useMutation({
     mutationFn: createBatch,
     onSuccess: () => queryClient.invalidateQueries({ queryKey: ['batches'] }),
+  });
+}
+
+export function useBatch(id: number) {
+  return useQuery({
+    queryKey: ['batches', id],
+    queryFn: () => fetchBatch(id),
+  });
+}
+
+export function useTickStep(batchId: number) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (request: TickStepRequest) => tickStep(batchId, request),
+    onSuccess: () =>
+      queryClient.invalidateQueries({ queryKey: ['batches', batchId] }),
   });
 }

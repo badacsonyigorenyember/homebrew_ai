@@ -385,3 +385,10 @@ PROJECT.md changes this design makes (agreed 2026-10-31):
 - 2026-11-29 · a1-08: the Brew day generator takes the batch's `process` and its OG, not its
   items (no brew-day step reads an item); a recipe without an OG cannot be brewed (400). Chill and
   Measure OG copy nothing from the `process`, so their source is the plain name `chill` and `og`.
+- 2026-12-05 · a1-09: the API reads the current time from an injected `TimeProvider`, so API
+  tests fix it with a `FakeTimeProvider` instead of comparing with the real clock. Lessons
+  extract code written three times or more into a helper in its own step and switch every place
+  to it, and a .NET step whose pattern the user has already written is described in plain words
+  with its detail in `<details>` dropdowns (`lesson-guide.md`, "Extractions" and "Short form for
+  familiar .NET steps"). The pre-commit hook formats the C# code and stages it again instead of
+  refusing the commit.
