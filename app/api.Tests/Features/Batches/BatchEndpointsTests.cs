@@ -280,6 +280,29 @@ public class BatchEndpointsTests(ApiFactory factory)
         await DeleteBatch(created.Id);
     }
 
+    [Fact]
+    public async Task UpdateStep_DoneFalse_ClearsDoneAt()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var stepId = (await GetBatch(client, created.Id)).Steps[0].Id;
+
+        var response =
+            await client.PatchAsJsonAsync($"/api/batches/{created.Id}/steps/{stepId}", new UpdateStepRequest(false));
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var step = await response.Content.ReadFromJsonAsync<BatchStepResponse>();
+        Assert.NotNull(step);
+
+        Assert.Null(step.DoneAt);
+        Assert.Null((await GetBatch(client, created.Id)).Steps[0].DoneAt);
+
+        await DeleteBatch(created.Id);
+    }
+
+
+
     private async Task<BatchResponse> CreateTestBatch(HttpClient client)
     {
         long recipeId;
