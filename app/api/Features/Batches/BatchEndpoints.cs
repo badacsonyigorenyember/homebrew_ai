@@ -298,11 +298,7 @@ public static class BatchEndpoints
 
         if (request.Done is not null)
         {
-            step.DoneAt = DateTime.UtcNow;
-        }
-        else
-        {
-            step.DoneAt = null;
+            step.DoneAt = request.Done.Value ? DateTime.UtcNow : null;
         }
 
         await context.SaveChangesAsync(cancellationToken);
