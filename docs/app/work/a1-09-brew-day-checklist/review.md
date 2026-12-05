@@ -47,3 +47,49 @@ Done well:
   width (`min-h-11`).
 
 Verdict: fixes needed
+
+## Round 2 · 2026-12-05 · 792439f
+
+Checks: `dotnet build` ok (0 warnings) · `dotnet test` 20 passed · `npm run lint` ok ·
+`npm run typecheck` ok · `npm test -- --run` 15 passed · `npm run build` ok ·
+`prettier --check .` ok.
+
+Tried on the running stack: the API on 5080 (started 14:31, after the fixes) and the dev server
+on 5173, with batches 13–15.
+
+Round 1:
+
+| # | Status |
+|---|---|
+| 1 | **still open** for the PATCH: `GET /api/batches/999999` now gives 404, but `BatchEndpoints.cs:296` still uses `Status400BadRequest` |
+| 2 | fixed: `true` set 13:56:02Z, `{}` kept it, `false` cleared it |
+| 3 | fixed |
+| 4 | fixed |
+| 5 | fixed |
+| 6 | fixed: "Cascade dry hop" on `/batches/13` |
+| 7 | fixed |
+| 8 | fixed, but see #13 |
+| 9 | fixed |
+| 10 | fixed |
+| 11 | fixed |
+| 12 | fixed |
+
+| AC | Met | How checked |
+|---|---|---|
+| AC1 | yes | On `/batches/13`, a click on the "Strike water salts" label ticked it, showed 02:56 PM and moved the count to 1/14; after a reload both were still there |
+| AC2 | yes | Clicking again cleared the time and set the count back to 0/14 |
+| AC3 | no | `/batches/999999` and `/batches/abc` show "Batch not found" straight away, but `PATCH /api/batches/13/steps/100` (a step of batch 14) still gives 400 (#1) |
+| AC4 | yes | With the page's `fetch` answering every PATCH with 502, a click showed "Loading the step failed: 502" under the row, the box stayed unticked and the count stayed at 0/14 |
+| AC5 | yes | At 375 px on `/batches/15`: `scrollWidth` 375, the recipe below the checklist (tops 272 and 1260 px), the lowest row 44 px. At 1280 px the recipe sits beside the checklist |
+
+| # | Axis | Severity | Where | Finding | Why it matters | Learn more |
+|---|---|---|---|---|---|---|
+| 13 | Standards | should fix | `app/web/src/features/batches/api.ts:179` | The tick's error says "Loading the step failed", but the request saves the step. | The person reading it on brew day should learn what did not happen: their tick was not saved. | lesson 6a |
+
+Done well:
+- Every round-1 finding was fixed in a small commit of its own, so each fix can be read on its
+  own in `git log`.
+- `itemDetail` now replaces the underscore once, before the `if`, so both returns share it.
+- All five errors in `api.ts` now name what failed and the status, not only the two new ones.
+
+Verdict: fixes needed
