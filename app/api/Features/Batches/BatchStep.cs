@@ -24,7 +24,7 @@ public class BatchStep
     public required string Planned { get; init; }
 
     [Column("actual", TypeName = "jsonb")]
-    public required string Actual { get; init; }
+    public required string Actual { get; set; }
 
     [Column("step_date")]
     public DateOnly? StepDate { get; init; }
@@ -39,7 +39,7 @@ public class BatchStep
     public DateTime? DoneAt { get; set; }
 
     [Column("note")]
-    public string? Note { get; init; }
+    public string? Note { get; set; }
 
     [Column("timer_started_at")]
     public DateTime? TimerStartedAt { get; init; }
