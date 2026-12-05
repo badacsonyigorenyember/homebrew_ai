@@ -73,6 +73,7 @@ public record BatchDetailResponse(
     DateOnly BrewDate,
     string Status,
     decimal? OG,
+    decimal? MeasuredOG,
     decimal? FG,
     decimal? ABV,
     decimal? IBU,
@@ -260,6 +261,7 @@ public static class BatchEndpoints
             batch.BrewDate,
             batch.Status,
             batch.OG,
+            MeasuredOG(batch.Steps),
             batch.FG,
             batch.ABV,
             batch.IBU,
@@ -283,6 +285,18 @@ public static class BatchEndpoints
     private static Dictionary<string, decimal> ReadActual(BatchStep step) =>
         JsonSerializer.Deserialize<Dictionary<string, decimal>>(step.Actual, JsonSerializerOptions.Web) ??
         new Dictionary<string, decimal>();
+
+    private static decimal? MeasuredOG(List<BatchStep> steps)
+    {
+        var ogStep = steps.SingleOrDefault(s => s.Source == "og");
+
+        if (ogStep is null || !ReadActual(ogStep).TryGetValue("og", out var og))
+        {
+            return null;
+        }
+
+        return og;
+    }
 
     private static BatchItemResponse ToItemResponse(BatchItem item) => new(
         item.Id,
