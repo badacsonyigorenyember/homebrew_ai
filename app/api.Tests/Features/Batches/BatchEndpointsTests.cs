@@ -247,6 +247,17 @@ public class BatchEndpointsTests(ApiFactory factory)
         await DeleteBatch(batch.Id);
     }
 
+    [Fact]
+    public async Task GetBatch_UnknownId_Returns404Problem()
+    {
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync($"/api/batches/{long.MaxValue}");
+
+        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
+        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+    }
+
     private async Task<BatchResponse> CreateTestBatch(HttpClient client)
     {
         long recipeId;
