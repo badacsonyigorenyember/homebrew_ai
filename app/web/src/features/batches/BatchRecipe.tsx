@@ -10,11 +10,13 @@ type BatchRecipeProps = {
 };
 
 function itemDetail(item: BatchItem): string {
+  const formattedUsage = item.usage.replace('_', ' ');
+
   if (item.timeMin !== null && item.timeMin > 0) {
-    return `${item.usage.replace('_', ' ')} ${item.timeMin} min`;
+    return `${formattedUsage} ${item.timeMin} min`;
   }
 
-  return item.usage;
+  return formattedUsage;
 }
 
 function ItemGroup({ title, items }: ItemGroupProps) {
@@ -50,7 +52,7 @@ export function BatchRecipe({ items }: BatchRecipeProps) {
       <h2 className={'text-lg font-semibold'}>Recipe</h2>
       <ItemGroup title={'Fermentables'} items={items.fermentables} />
       <ItemGroup title={'Hops'} items={items.hops} />
-      <ItemGroup title={'Yest'} items={items.yeast} />
+      <ItemGroup title={'Yeast'} items={items.yeast} />
       <ItemGroup title={'Extras'} items={items.extras} />
     </section>
   );
