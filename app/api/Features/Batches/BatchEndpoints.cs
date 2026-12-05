@@ -54,6 +54,8 @@ public record BatchStepResponse(
     int Position,
     string Title,
     List<PlannedValue> Planned,
+    Dictionary<string, decimal> Actual,
+    string? Note,
     DateTime? DoneAt);
 
 public record BatchItemGroups(
@@ -266,8 +268,17 @@ public static class BatchEndpoints
         step.Id,
         step.Position,
         step.Title,
-        JsonSerializer.Deserialize<List<PlannedValue>>(step.Planned, JsonSerializerOptions.Web) ?? [],
+        ReadPlanned(step),
+        ReadActual(step),
+        step.Note,
         step.DoneAt);
+
+    private static List<PlannedValue> ReadPlanned(BatchStep step) =>
+        JsonSerializer.Deserialize<List<PlannedValue>>(step.Planned, JsonSerializerOptions.Web) ?? [];
+
+    private static Dictionary<string, decimal> ReadActual(BatchStep step) =>
+        JsonSerializer.Deserialize<Dictionary<string, decimal>>(step.Actual, JsonSerializerOptions.Web) ??
+        new Dictionary<string, decimal>();
 
     private static BatchItemResponse ToItemResponse(BatchItem item) => new(
         item.Id,
