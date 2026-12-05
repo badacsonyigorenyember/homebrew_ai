@@ -39,6 +39,7 @@ const Weissbier: BatchDetail = {
   styleCode: '10A',
   styleName: 'Weissbier',
   og: 1.0481,
+  measuredOG: null,
   fg: 1.0099,
   abv: 4.9,
   ibu: 11.8,

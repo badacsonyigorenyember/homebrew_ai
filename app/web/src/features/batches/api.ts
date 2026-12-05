@@ -66,6 +66,8 @@ export type BatchStep = {
   position: number;
   title: string;
   planned: PlannedValue[];
+  actual: Record<string, number>;
+  note: string | null;
   doneAt: string | null;
 };
 
@@ -97,6 +99,7 @@ export type BatchDetail = {
   brewDate: string;
   status: BatchStatus;
   og: number | null;
+  measuredOG: number | null;
   fg: number | null;
   abv: number | null;
   ibu: number | null;

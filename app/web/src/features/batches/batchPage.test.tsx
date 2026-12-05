@@ -11,6 +11,8 @@ const mashIn: BatchStep = {
   position: 0,
   title: 'Mash in',
   planned: [{ key: 'grist_kg', label: 'Grist', value: 3.7, unit: 'kg' }],
+  actual: {},
+  note: null,
   doneAt: null,
 };
 
@@ -19,6 +21,8 @@ const boil: BatchStep = {
   position: 1,
   title: 'Boil',
   planned: [{ key: 'boil_min', label: 'Boil time', value: 60, unit: 'min' }],
+  actual: {},
+  note: null,
   doneAt: null,
 };
 
@@ -31,6 +35,7 @@ const batch: BatchDetail = {
   brewDate: '2026-12-05',
   status: 'plan',
   og: 1.0402,
+  measuredOG: null,
   fg: 1.008,
   abv: 4.1,
   ibu: 38.3,
