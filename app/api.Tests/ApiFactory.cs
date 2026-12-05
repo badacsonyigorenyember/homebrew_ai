@@ -2,6 +2,9 @@ using DotNet.Testcontainers.Builders;
 
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
+using Microsoft.AspNetCore.TestHost;
+using Microsoft.Extensions.DependencyInjection;
+using Microsoft.Extensions.Time.Testing;
 
 using Npgsql;
 
@@ -17,6 +20,8 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             Username = "app_api",
             Password = _password
         }.ConnectionString;
+
+    public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 05, 14, 0, 0, TimeSpan.Zero));
 
     public string AdminConnectionString => _container.GetConnectionString();
 
@@ -61,6 +66,7 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:App", AppApiConnectionString);
+        builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
     }
 
     private async Task RunSqlFileAsync(string pathInContainer, params string[] variables)
