@@ -284,7 +284,7 @@ public static class BatchEndpoints
         [.. items.Where(i => i.Ingredient?.Kind == kind).Select(ToItemResponse)];
 
     private static async Task<Results<Ok<BatchStepResponse>, ProblemHttpResult>> UpdateStep(long id, long stepId,
-        UpdateStepRequest request, AppDbContext context, CancellationToken cancellationToken)
+        UpdateStepRequest request, AppDbContext context, TimeProvider timeProvider, CancellationToken cancellationToken)
     {
         var step = await context.BatchSteps
             .AsTracking()
@@ -298,7 +298,7 @@ public static class BatchEndpoints
 
         if (request.Done is not null)
         {
-            step.DoneAt = request.Done.Value ? DateTime.UtcNow : null;
+            step.DoneAt = request.Done.Value ? timeProvider.GetUtcNow().UtcDateTime : null;
         }
 
         await context.SaveChangesAsync(cancellationToken);
