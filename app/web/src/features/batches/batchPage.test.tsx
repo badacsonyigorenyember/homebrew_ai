@@ -92,7 +92,7 @@ describe('batch page', () => {
     ).toBeInTheDocument();
   });
 
-  it('shows "Batch not found"for an unknown batch', async () => {
+  it('shows "Batch not found" for an unknown batch', async () => {
     server.use(
       http.get('/api/batches/999', () =>
         HttpResponse.json({ title: 'Not found', status: 404 }, { status: 404 }),
