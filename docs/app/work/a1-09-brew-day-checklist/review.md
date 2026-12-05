@@ -93,3 +93,36 @@ Done well:
 - All five errors in `api.ts` now name what failed and the status, not only the two new ones.
 
 Verdict: fixes needed
+
+## Round 3 · 2026-12-05 · 6dbec54
+
+Checks: `dotnet build` ok (0 warnings) · `dotnet test` 20 passed · `npm run lint` ok ·
+`npm run typecheck` ok · `npm test -- --run` 15 passed · `npm run build` ok ·
+`prettier --check .` ok.
+
+The API on 5080 was still the build from before this commit (started 14:31), so the API cases
+were tried on this commit's build, run on port 5090 and stopped afterwards. The page was tried
+on the dev server on 5173.
+
+Round 2:
+
+| # | Status |
+|---|---|
+| 1 | fixed: `PATCH /api/batches/13/steps/100` (a step of batch 14) → 404 "Batch 13 has no step with id: 100"; an unknown step id → 404 |
+| 13 | fixed |
+
+| AC | Met | How checked |
+|---|---|---|
+| AC1 | yes | round 2; unchanged since |
+| AC2 | yes | round 2; and `{"done":false}` on step 100 → 200, `doneAt` null on this build |
+| AC3 | yes | `GET /api/batches/999999` → 404, the PATCH cases above → 404; `/batches/999999` and `/batches/abc` show "Batch not found" (round 2) |
+| AC4 | yes | With the page's `fetch` answering PATCH with 502, a click showed "Saving the step failed: 502", the box stayed unticked, the count stayed at 0/14 |
+| AC5 | yes | round 2; unchanged since |
+
+No new findings.
+
+Done well:
+- Both "not found" answers now say 404 with a message that names what is missing, and match the
+  `.ProducesProblem(404)` the endpoints declare.
+
+Verdict: ready for tests
