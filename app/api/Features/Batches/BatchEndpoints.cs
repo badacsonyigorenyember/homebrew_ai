@@ -233,7 +233,7 @@ public static class BatchEndpoints
         if (batch is null)
         {
             return TypedResults.Problem($"There is no batch with id: {id}",
-                statusCode: StatusCodes.Status400BadRequest);
+                statusCode: StatusCodes.Status404NotFound);
         }
 
         var batchItemGroups = new BatchItemGroups(
