@@ -23,8 +23,12 @@ function KeyNumber({ label, value }: KeyNumberProps) {
 
 export function BatchNumbers({ batch }: BatchNumberProps) {
   return (
-    <dl className={'grid grid-cols-3 gap-3 sm:grid-cols-5'}>
+    <dl className={'grid grid-cols-3 gap-3 sm:grid-cols-6'}>
       <KeyNumber label={'OG'} value={numberText(batch.og, 3)} />
+      <KeyNumber
+        label={'Measured OG'}
+        value={numberText(batch.measuredOG, 3)}
+      />
       <KeyNumber label={'FG'} value={numberText(batch.fg, 3)} />
       <KeyNumber label={'ABV'} value={numberText(batch.abv, 1)} />
       <KeyNumber label={'IBU'} value={numberText(batch.ibu, 0)} />
