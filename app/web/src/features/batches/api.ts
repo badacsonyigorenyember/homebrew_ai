@@ -167,7 +167,7 @@ async function ticketStep(
   request: TicketStepRequest,
 ): Promise<BatchStep> {
   const response = await fetch(
-    `/api/batchs/${batchId}/steps/${request.stepId}`,
+    `/api/batches/${batchId}/steps/${request.stepId}`,
     {
       method: 'PATCH',
       headers: { 'Content-Type': 'application/json' },
