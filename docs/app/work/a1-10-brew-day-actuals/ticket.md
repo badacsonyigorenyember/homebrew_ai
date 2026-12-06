@@ -1,6 +1,6 @@
 # a1-10 · Actual values and notes
 
-Stage: review
+Stage: tests
 Branch: `a1-10-brew-day-actuals`
 Milestone: M1 · Requirements: F4.9, F4.11 (OG) ([SYSTEM.md](../SYSTEM.md))
 Blocked by: a1-09
