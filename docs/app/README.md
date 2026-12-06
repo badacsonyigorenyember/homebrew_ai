@@ -42,7 +42,7 @@ comes last of the features (M7). Milestones are worked in order.
 | [a1-07](finished/a1-07-batches-page/ticket.md) | Batches page and new batch | a1-06 | done |
 | [a1-08](finished/a1-08-brew-day-steps/ticket.md) | Brew-day step generator | a1-06 | done |
 | [a1-09](finished/a1-09-brew-day-checklist/ticket.md) | Brew-day checklist | a1-07, a1-08 | done |
-| [a1-10](work/a1-10-brew-day-actuals/ticket.md) | Actual values and notes | a1-09 | ready |
+| [a1-10](finished/a1-10-brew-day-actuals/ticket.md) | Actual values and notes | a1-09 | done |
 
 ## M2 · Hardening and app shell
 
