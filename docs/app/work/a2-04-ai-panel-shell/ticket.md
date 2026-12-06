@@ -2,7 +2,7 @@
 
 Stage: ready
 Branch: `a2-04-ai-panel-shell`
-Milestone: M2 · Requirements: F1.3 ([SYSTEM.md](../SYSTEM.md))
+Milestone: M2, worked at the start of M6 (order decided 2026-12-06) · Requirements: F1.3 ([SYSTEM.md](../SYSTEM.md))
 Blocked by: a2-01
 
 ## Goal

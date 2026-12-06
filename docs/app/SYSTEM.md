@@ -209,14 +209,14 @@ screen the stepper becomes a "Brew day · 3/9" dropdown and the recipe moves bel
 ### F6 · AI panel
 
 - **F6.1** A streaming chat; sessions and messages are saved.
-- **F6.2** **Read tools:** inventory (added with M7), recipes, batches with their steps,
+- **F6.2** **Read tools:** inventory, recipes, batches with their steps,
   readings, and book knowledge through `app.kb_search`, answered with citations.
 - **F6.3** **UI tool** `open_view(view, params)`: the API sends it to the UI as an SSE event; the
   UI checks it with a Zod schema and opens or focuses the tab. An unknown view is refused and
   reported back to the agent.
 - **F6.4** **Recipe tool** `create_recipe(brief)`: passes **your message word for word** to the
   pipeline (F3.3). The agent never designs, summarises or rewrites the brief.
-- **F6.5** **Write tools with confirm cards:** update an inventory item (added with M7), add a
+- **F6.5** **Write tools with confirm cards:** update an inventory item, add a
   batch step, set a step's actual values or note. A write tool never changes data itself: it
   creates a proposal, the UI shows exactly what will change, and only your click calls the API.
   Rejected and applied proposals are kept.
@@ -291,12 +291,12 @@ bridge on the server.
 |---|---|---|
 | M0 | Foundations | toolchain (.NET 10 SDK, Node, editor), `app/api` and `app/web` set up, one endpoint the page calls, both test projects running |
 | M1 | Brew day | Tailwind and shadcn, menu and routes (F1.1, F1.5), the API's Postgres role and EF mapping, the test database, the batch tables, a batch created from a recipe (F4.1), the Brew day slice of the generator (F4.4), ticking (F4.8), planned and actual values with notes (F4.9) |
-| M2 | Hardening and app shell | API key and CORS, generated API types, tabs, AI panel shell, settings, shared states (F1.2-F1.4, F1.6) |
+| M2 | Hardening and app shell | API key and CORS, generated API types, tabs, settings, shared states (F1.2, F1.4, F1.6) |
 | M3 | Batches, the rest | the rest of F4: stepper and other phases, the other generator slices, dates, your own steps, order, timers, batch recipe edits, lock, measured ABV |
 | M4 | Recipes | F3 |
 | M5 | Devices | F5, the server's Bluetooth checked first (O6) |
-| M6 | AI panel | F6 without the inventory tools |
-| M7 | Inventory | F2 and the AI panel's inventory tools |
+| M6 | AI panel | the panel shell (a2-04, F1.3) and F6, its inventory tools included |
+| M7 | Inventory | F2 |
 | M8 | Server and desktop | Postgres, the API and the web page on the server (C2), Wake-on-LAN for the PC, Tailscale; Tauri on Linux, a Windows build |
 | M9 | Android | Tauri Android, the phone layout pass |
 
@@ -431,3 +431,7 @@ PROJECT.md changes this design makes (agreed 2026-10-31):
   (F5 rewritten; M5 is now Devices). New open questions O6 to O10.
 - 2026-12-06 · Order after M1: M2 without a2-04, M5, M3, M4, M7, M8, M6 with a2-04, M9 (§10).
   O6: the ROCK reads the Pill. O9 is settled by trying BrewCreator's API at the start of M5.
+- 2026-12-06 · Tickets checked against the new order: the AI panel shell (a2-04, F1.3) and the
+  inventory tools (F6.2, F6.5) move to M6, since M6 now comes after M7; a2-05 is blocked by a2-03
+  too (its `localStorage` wrapper comes from the tabs); a2-01 and a2-05 no longer say "LAN only"
+  (C2), and a2-05 revisits key encryption with Tauri in M8.

@@ -31,7 +31,7 @@ Needed: integration tests for the three key cases and the two CORS cases. The sh
 sends the key, so the earlier API tests keep passing.
 
 ## Out of scope
-- Users and logins (C1: one user, LAN only).
+- Users and logins (C1: one user; C2: LAN or Tailscale, no public URL).
 
 ## Notes
 - The project's guard hook blocks Claude from printing env files; nothing in this ticket needs that.

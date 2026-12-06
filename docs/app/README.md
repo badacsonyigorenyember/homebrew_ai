@@ -55,8 +55,8 @@ waits until the app has its skeleton (batches, recipes, inventory) and the API k
 | [a2-01](work/a2-01-api-key-and-cors/ticket.md) | API key and CORS | a1-10 | ready |
 | [a2-02](work/a2-02-openapi-types/ticket.md) | Types generated from the API | a2-01 | ready |
 | [a2-03](work/a2-03-tabs/ticket.md) | Tabs | a2-01 | ready |
-| [a2-04](work/a2-04-ai-panel-shell/ticket.md) | AI panel shell | a2-01 | ready |
-| [a2-05](work/a2-05-settings-page/ticket.md) | Settings page | a2-01 | ready |
+| [a2-04](work/a2-04-ai-panel-shell/ticket.md) | AI panel shell (worked at the start of M6) | a2-01 | ready |
+| [a2-05](work/a2-05-settings-page/ticket.md) | Settings page | a2-01, a2-03 | ready |
 | [a2-06](work/a2-06-shared-states/ticket.md) | Shared loading, empty and error states | a2-05 | ready |
 
 ## M7 · Inventory (written before the reorder; optional for brewing)
@@ -71,7 +71,7 @@ waits until the app has its skeleton (batches, recipes, inventory) and the API k
 | [a7-06](work/a7-06-inventory-edit-delete-api/ticket.md) | Edit and delete endpoints | a7-04 | ready |
 | [a7-07](work/a7-07-inventory-edit-delete-ui/ticket.md) | Edit and delete in the list | a7-05, a7-06 | ready |
 
-The AI panel's inventory tools (read inventory, update an item) are added at the end of M7.
+The AI panel's inventory tools (read inventory, update an item) come with M6, which now follows M7.
 
 ## Later milestones (written in full when the milestone before them is done)
 
@@ -84,9 +84,10 @@ The AI panel's inventory tools (read inventory, update an item) are added at the
 - **M5 · Devices:** check the server's Bluetooth (O6) · settle O7 to O9 · the device bridge on the
   server (Pill → fake Tilt) · device and reading tables · fake telemetry source ·
   readings from the bridge · assign a device to a batch · charts.
-- **M6 · AI panel:** chat endpoint streaming over SSE · chat UI · saved history · read tools
-  (recipes, batches, readings, books) · `open_view` · `create_recipe` · book questions with
-  citations · proposals and confirm cards · tool-choice test set and response times.
+- **M6 · AI panel:** the panel shell (a2-04) · chat endpoint streaming over SSE · chat UI · saved
+  history · read tools (inventory, recipes, batches, readings, books) · `open_view` ·
+  `create_recipe` · book questions with citations · proposals and confirm cards (including
+  updating an inventory item) · tool-choice test set and response times.
 - **M8 · Server and desktop:** Postgres, the API and the web page on the ROCK 4C+ server (SYSTEM.md
   C2, O10) · Wake-on-LAN for the PC · Tailscale · Tauri on Linux · Windows build.
 - **M9 · Android:** check Tauri Android (O5) · Android build · phone layout pass.
