@@ -3,8 +3,12 @@ import { type BatchStep, useSaveStep } from '@/features/batches/api';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import type { KeyboardEvent } from 'react';
-import { FieldGroup } from '@/components/ui/field';
-import { Field, FieldLabel, FieldError } from '@/components/ui/field';
+import {
+  FieldGroup,
+  Field,
+  FieldLabel,
+  FieldError,
+} from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 import { Button } from '@/components/ui/button';
 
@@ -82,21 +86,21 @@ export function StepEditor({ batchId, step, onClose }: StepEditorProps) {
             autoFocus={step.planned.length === 0}
             {...form.register('note')}
           />
-          <Field>
-            {saveStep.isError && (
-              <p role={'alert'} className={'text-sm text-destructive'}>
-                {saveStep.error.message}
-              </p>
-            )}
-            <div className={'flex gap-2'}>
-              <Button type={'submit'} disabled={saveStep.isPending}>
-                Save
-              </Button>
-              <Button type={'button'} variant="outline" onClick={onClose}>
-                Cancel
-              </Button>
-            </div>
-          </Field>
+        </Field>
+        <Field>
+          {saveStep.isError && (
+            <p role={'alert'} className={'text-sm text-destructive'}>
+              {saveStep.error.message}
+            </p>
+          )}
+          <div className={'flex gap-2'}>
+            <Button type={'submit'} disabled={saveStep.isPending}>
+              Save
+            </Button>
+            <Button type={'button'} variant="outline" onClick={onClose}>
+              Cancel
+            </Button>
+          </div>
         </Field>
       </FieldGroup>
     </form>
