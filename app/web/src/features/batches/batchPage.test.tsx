@@ -170,4 +170,33 @@ describe('batch page', () => {
     expect(await screen.findByText('Mash ph 5.3')).toBeInTheDocument();
     expect(sent).toEqual({ actual: { grist_kg: 3.7 }, note: 'Mash ph 5.3' });
   });
+
+  it('cancels with Escape and keeps the old value', async () => {
+    let sent = false;
+
+    server.use(
+      http.get('/api/batches/7', () => HttpResponse.json(batch)),
+      http.patch('/api/batches/7/steps/101', async () => {
+        sent = true;
+
+        return HttpResponse.json(mashIn);
+      }),
+    );
+
+    renderApp('/batches/7');
+    const user = userEvent.setup();
+    const mashInRow = await screen.findByRole('button', { name: /^Mash in/ });
+    await user.click(mashInRow);
+    const grist = screen.getByRole('spinbutton', { name: /^Grist/ });
+    await user.clear(grist);
+    await user.type(grist, '4.5');
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+
+    await user.click(mashInRow);
+
+    expect(screen.getByRole('spinbutton', { name: /^Grist/ })).toHaveValue(3.7);
+    expect(sent).toBe(false);
+  });
 });
