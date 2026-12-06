@@ -14,7 +14,7 @@ var conn = builder.Configuration.GetConnectionString("App")
                "In development, store it in the API's user secrets; see app/README.md, \"Run the API\".");
 
 var apiKey = builder.Configuration["App:ApiKey"];
-if (string.IsNullOrEmpty(apiKey))
+if (string.IsNullOrWhiteSpace(apiKey))
 {
     throw new InvalidOperationException("The API key 'App:ApiKey' is not set. " +
                                         "In development, store it in the API's user secrets; " +
