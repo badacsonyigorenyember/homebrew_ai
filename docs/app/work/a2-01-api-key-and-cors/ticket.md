@@ -1,6 +1,6 @@
 # a2-01 · API key and CORS
 
-Stage: implementing
+Stage: tests
 Branch: `a2-01-api-key-and-cors`
 Milestone: M2 · Requirements: §9 Security ([SYSTEM.md](../SYSTEM.md))
 Blocked by: a1-10
