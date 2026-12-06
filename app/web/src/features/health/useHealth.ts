@@ -1,11 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/apiFetch';
 
 type HealthResponse = {
   status: string;
 };
 
 async function fetchHealth(): Promise<HealthResponse> {
-  const response = await fetch('/api/health');
+  const response = await apiFetch('/api/health');
 
   if (!response.ok) {
     throw new Error(
