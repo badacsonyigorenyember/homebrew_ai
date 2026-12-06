@@ -149,7 +149,7 @@ describe('batch page', () => {
         sent = await request.json();
         const saved = {
           ...mashIn,
-          actual: { grist_kg: 3.7 },
+          actual: { grist_kg: mashIn.planned[0].value },
           note: 'Mash ph 5.3',
         };
         steps = [saved, boil];
@@ -168,7 +168,10 @@ describe('batch page', () => {
     await user.click(await screen.findByRole('button', { name: 'Save' }));
 
     expect(await screen.findByText('Mash ph 5.3')).toBeInTheDocument();
-    expect(sent).toEqual({ actual: { grist_kg: 3.7 }, note: 'Mash ph 5.3' });
+    expect(sent).toEqual({
+      actual: { grist_kg: mashIn.planned[0].value },
+      note: 'Mash ph 5.3',
+    });
   });
 
   it('cancels with Escape and keeps the old value', async () => {
@@ -196,7 +199,9 @@ describe('batch page', () => {
 
     await user.click(mashInRow);
 
-    expect(screen.getByRole('spinbutton', { name: /^Grist/ })).toHaveValue(3.7);
+    expect(screen.getByRole('spinbutton', { name: /^Grist/ })).toHaveValue(
+      mashIn.planned[0].value,
+    );
     expect(sent).toBe(false);
   });
 
@@ -206,7 +211,7 @@ describe('batch page', () => {
         HttpResponse.json({
           ...batch,
           steps: [
-            { ...mashIn, actual: { grist_kg: 3.7 } },
+            { ...mashIn, actual: { grist_kg: mashIn.planned[0].value } },
             { ...boil, actual: { boil_min: 75 } },
           ],
         }),
