@@ -110,4 +110,32 @@ describe('batch page', () => {
       await screen.findByRole('heading', { name: 'Batch not found' }),
     ).toBeInTheDocument();
   });
+
+  it('saves a change actual with Enter and marks the step', async () => {
+    let steps = [mashIn, boil];
+    let sent: unknown;
+
+    server.use(
+      http.get('/api/batches/7', () => HttpResponse.json({ ...batch, steps })),
+      http.patch('/api/batches/7/steps/101', async ({ request }) => {
+        sent = await request.json();
+        const saved = { ...mashIn, actual: { grist_kg: 3.9 } };
+        steps = [saved, boil];
+
+        return HttpResponse.json(saved);
+      }),
+    );
+
+    renderApp('/batches/7');
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Mash in/ }));
+    const grist = screen.getByRole('spinbutton', { name: /^Grist/ });
+    await user.clear(grist);
+    await user.type(grist, '3.9{Enter}');
+
+    expect(await screen.findByText('differs from plan')).toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(sent).toEqual({ actual: { grist_kg: 3.9 }, note: '' });
+  });
 });
