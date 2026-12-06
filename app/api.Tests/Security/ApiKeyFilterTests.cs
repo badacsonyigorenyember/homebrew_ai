@@ -27,4 +27,14 @@ public class ApiKeyFilterTests(ApiFactory factory)
 
         response.AssertProblem(HttpStatusCode.Unauthorized);
     }
+
+    [Fact]
+    public async Task Request_WithRightKey_Returns200()
+    {
+        var client = factory.CreateClient();
+
+        var response = await client.GetAsync("api/batches");
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+    }
 }
