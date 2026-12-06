@@ -368,7 +368,7 @@ public static class BatchEndpoints
             }
             else if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out _))
             {
-                errors[$"Actual.{key}"] = ["Must be a number"];
+                errors[$"Actual.{key}"] = ["Must be a number."];
             }
         }
 
