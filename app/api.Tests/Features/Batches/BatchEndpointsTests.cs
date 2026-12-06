@@ -317,6 +317,29 @@ public class BatchEndpointsTests(ApiFactory factory)
         await DeleteAllBatches();
     }
 
+    [Fact]
+    public async Task UpdateStep_ActualAndNote_AreSaved()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var rest = (await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "saccharification rest");
+
+        var response = await PatchStep(
+            client,
+            created.Id,
+            rest.Id,
+            new { actual = new { temp_c = 67, minutes = 60 }, note = "Overshot strike temp" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var saved = (await GetBatch(client, created.Id)).Steps.Single(s => s.Id == rest.Id);
+
+        Assert.Equal(new Dictionary<string, decimal> { ["temp_c"] = 67m, ["minutes"] = 60m }, saved.Actual);
+        Assert.Equal("Overshot strike temp", saved.Note);
+
+        await DeleteBatch(created.Id);
+    }
+
     private async Task<BatchResponse> CreateTestBatch(HttpClient client)
     {
         long recipeId;
