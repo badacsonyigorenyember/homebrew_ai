@@ -4,7 +4,6 @@ using HomebrewApp.Features.Health;
 using HomebrewApp.Features.Recipes;
 using HomebrewApp.Security;
 
-using Microsoft.AspNetCore.Cors.Infrastructure;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
