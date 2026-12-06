@@ -266,8 +266,7 @@ public class BatchEndpointsTests(ApiFactory factory)
         var stepId = (await GetBatch(client, created.Id)).Steps[0].Id;
         var now = factory.Clock.GetUtcNow().UtcDateTime;
 
-        var response =
-            await client.PatchAsJsonAsync($"/api/batches/{created.Id}/steps/{stepId}", new UpdateStepRequest(true));
+        var response = await PatchStep(client, created.Id, stepId, new UpdateStepRequest(true));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -286,11 +285,9 @@ public class BatchEndpointsTests(ApiFactory factory)
         var client = factory.CreateClient();
         var created = await CreateTestBatch(client);
         var stepId = (await GetBatch(client, created.Id)).Steps[0].Id;
-        var url = $"/api/batches/{created.Id}/steps/{stepId}";
 
-        await client.PatchAsJsonAsync(url, new UpdateStepRequest(true));
-        var response =
-            await client.PatchAsJsonAsync(url, new UpdateStepRequest(false));
+        await PatchStep(client, created.Id, stepId, new UpdateStepRequest(true));
+        var response = await PatchStep(client, created.Id, stepId, new UpdateStepRequest(false));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -311,14 +308,105 @@ public class BatchEndpointsTests(ApiFactory factory)
         var secondBatch = await CreateTestBatch(client);
         var stepOfSecond = (await GetBatch(client, secondBatch.Id)).Steps[0].Id;
 
-        var response = await client.PatchAsJsonAsync($"/api/batches/{firstBatch.Id}/steps/{stepOfSecond}",
-            new UpdateStepRequest(true));
+        var response = await PatchStep(client, firstBatch.Id, stepOfSecond, new UpdateStepRequest(true));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
         Assert.Null((await GetBatch(client, secondBatch.Id)).Steps[0].DoneAt);
 
         await DeleteAllBatches();
+    }
+
+    [Fact]
+    public async Task UpdateStep_ActualAndNote_AreSaved()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var rest = await GetRest(client, created.Id);
+
+        var response = await PatchStep(
+            client,
+            created.Id,
+            rest.Id,
+            new { actual = new { temp_c = 67, minutes = 60 }, note = "Overshot strike temp" });
+
+        Assert.Equal(HttpStatusCode.OK, response.StatusCode);
+
+        var saved = (await GetBatch(client, created.Id)).Steps.Single(s => s.Id == rest.Id);
+
+        Assert.Equal(new Dictionary<string, decimal> { ["temp_c"] = 67m, ["minutes"] = 60m }, saved.Actual);
+        Assert.Equal("Overshot strike temp", saved.Note);
+
+        await DeleteBatch(created.Id);
+    }
+
+    [Fact]
+    public async Task UpdateStep_UnknownActualKey_Returns400ForThatKey()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var rest = await GetRest(client, created.Id);
+
+        var response = await PatchStep(
+            client,
+            created.Id,
+            rest.Id,
+            new { actual = new { bogus = 1 } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>();
+        Assert.NotNull(problem);
+
+        Assert.Equal(["Actual.bogus"], problem.Errors.Keys);
+        Assert.Empty((await GetRest(client, created.Id)).Actual);
+
+        await DeleteBatch(created.Id);
+    }
+
+    [Fact]
+    public async Task UpdateStep_ActualAsString_Returns400MustBeANumber()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var rest = await GetRest(client, created.Id);
+
+        var response = await PatchStep(
+            client,
+            created.Id,
+            rest.Id,
+            new { actual = new { temp_c = "60" } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>();
+        Assert.NotNull(problem);
+
+        Assert.Equal(["Must be a number."], problem.Errors["Actual.temp_c"]);
+        Assert.Empty((await GetRest(client, created.Id)).Actual);
+
+        await DeleteBatch(created.Id);
+    }
+
+    [Fact]
+    public async Task GetBatch_OGStepHasActual_ReturnsItAsMeasuredOG()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var batch = await GetBatch(client, created.Id);
+        var measureOg = batch.Steps.Single(s => s.Title == "Measure OG");
+
+        Assert.Null(batch.MeasuredOG);
+
+        await PatchStep(
+            client,
+            created.Id,
+            measureOg.Id,
+            new { actual = new { og = 1.044 } });
+
+        Assert.Equal(1.044m, (await GetBatch(client, created.Id)).MeasuredOG);
+
+        await DeleteBatch(created.Id);
     }
 
     private async Task<BatchResponse> CreateTestBatch(HttpClient client)
@@ -362,6 +450,9 @@ public class BatchEndpointsTests(ApiFactory factory)
         await context.Batches.ExecuteDeleteAsync();
     }
 
+    private Task<HttpResponseMessage> PatchStep<T>(HttpClient client, long batchId, long stepId, T request) =>
+        client.PatchAsJsonAsync($"/api/batches/{batchId}/steps/{stepId}", request);
+
     private static async Task<BatchDetailResponse> GetBatch(HttpClient client, long id)
     {
         var batch = await client.GetFromJsonAsync<BatchDetailResponse>($"/api/batches/{id}");
@@ -369,4 +460,7 @@ public class BatchEndpointsTests(ApiFactory factory)
 
         return batch;
     }
+
+    private static async Task<BatchStepResponse> GetRest(HttpClient client, long id) =>
+        (await GetBatch(client, id)).Steps.Single(s => s.Title == "saccharification rest");
 }

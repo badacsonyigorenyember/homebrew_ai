@@ -54,6 +54,8 @@ public record BatchStepResponse(
     int Position,
     string Title,
     List<PlannedValue> Planned,
+    Dictionary<string, decimal> Actual,
+    string? Note,
     DateTime? DoneAt);
 
 public record BatchItemGroups(
@@ -71,6 +73,7 @@ public record BatchDetailResponse(
     DateOnly BrewDate,
     string Status,
     decimal? OG,
+    decimal? MeasuredOG,
     decimal? FG,
     decimal? ABV,
     decimal? IBU,
@@ -78,7 +81,10 @@ public record BatchDetailResponse(
     BatchItemGroups Items,
     List<BatchStepResponse> Steps);
 
-public record UpdateStepRequest(bool? Done);
+public record UpdateStepRequest(
+    bool? Done = null,
+    Dictionary<string, JsonElement>? Actual = null,
+    string? Note = null);
 
 public static class BatchEndpoints
 {
@@ -96,6 +102,7 @@ public static class BatchEndpoints
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         group.MapPatch("/{id:long}/steps/{stepId:long}", UpdateStep)
+            .ProducesValidationProblem()
             .ProducesProblem(StatusCodes.Status404NotFound);
 
         return endpoints;
@@ -254,6 +261,7 @@ public static class BatchEndpoints
             batch.BrewDate,
             batch.Status,
             batch.OG,
+            MeasuredOG(batch.Steps),
             batch.FG,
             batch.ABV,
             batch.IBU,
@@ -266,8 +274,29 @@ public static class BatchEndpoints
         step.Id,
         step.Position,
         step.Title,
-        JsonSerializer.Deserialize<List<PlannedValue>>(step.Planned, JsonSerializerOptions.Web) ?? [],
+        ReadPlanned(step),
+        ReadActual(step),
+        step.Note,
         step.DoneAt);
+
+    private static List<PlannedValue> ReadPlanned(BatchStep step) =>
+        JsonSerializer.Deserialize<List<PlannedValue>>(step.Planned, JsonSerializerOptions.Web) ?? [];
+
+    private static Dictionary<string, decimal> ReadActual(BatchStep step) =>
+        JsonSerializer.Deserialize<Dictionary<string, decimal>>(step.Actual, JsonSerializerOptions.Web) ??
+        new Dictionary<string, decimal>();
+
+    private static decimal? MeasuredOG(List<BatchStep> steps)
+    {
+        var ogStep = steps.SingleOrDefault(s => s.Source == "og");
+
+        if (ogStep is null || !ReadActual(ogStep).TryGetValue("og", out var og))
+        {
+            return null;
+        }
+
+        return og;
+    }
 
     private static BatchItemResponse ToItemResponse(BatchItem item) => new(
         item.Id,
@@ -283,8 +312,9 @@ public static class BatchEndpoints
     private static List<BatchItemResponse> ItemsOfKind(List<BatchItem> items, string kind) =>
         [.. items.Where(i => i.Ingredient?.Kind == kind).Select(ToItemResponse)];
 
-    private static async Task<Results<Ok<BatchStepResponse>, ProblemHttpResult>> UpdateStep(long id, long stepId,
-        UpdateStepRequest request, AppDbContext context, TimeProvider timeProvider, CancellationToken cancellationToken)
+    private static async Task<Results<Ok<BatchStepResponse>, ValidationProblem, ProblemHttpResult>> UpdateStep(long id,
+        long stepId, UpdateStepRequest request, AppDbContext context, TimeProvider timeProvider,
+        CancellationToken cancellationToken)
     {
         var step = await context.BatchSteps
             .AsTracking()
@@ -301,8 +331,47 @@ public static class BatchEndpoints
             step.DoneAt = request.Done.Value ? timeProvider.GetUtcNow().UtcDateTime : null;
         }
 
+        if (request.Actual is not null)
+        {
+            var errors = ActualErrors(request.Actual, ReadPlanned(step));
+
+            if (errors.Count > 0)
+            {
+                return TypedResults.ValidationProblem(errors);
+            }
+
+            var actual = request.Actual.ToDictionary(a => a.Key, a => a.Value.GetDecimal());
+
+            step.Actual = JsonSerializer.Serialize(actual, JsonSerializerOptions.Web);
+        }
+
+        if (request.Note is not null)
+        {
+            step.Note = string.IsNullOrWhiteSpace(request.Note) ? null : request.Note.Trim();
+        }
+
         await context.SaveChangesAsync(cancellationToken);
 
         return TypedResults.Ok(ToStepResponse(step));
+    }
+
+    private static Dictionary<string, string[]> ActualErrors(Dictionary<string, JsonElement> actual,
+        List<PlannedValue> planned)
+    {
+        Dictionary<string, string[]> errors = [];
+
+        foreach ((string key, JsonElement value) in actual)
+        {
+            if (planned.All(p => p.Key != key))
+            {
+                errors[$"Actual.{key}"] = [$"The step has no planned value '{key}'."];
+            }
+            else if (value.ValueKind != JsonValueKind.Number || !value.TryGetDecimal(out _))
+            {
+                errors[$"Actual.{key}"] = ["Must be a number."];
+            }
+        }
+
+        return errors;
     }
 }

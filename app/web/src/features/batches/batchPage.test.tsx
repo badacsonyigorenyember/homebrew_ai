@@ -11,6 +11,8 @@ const mashIn: BatchStep = {
   position: 0,
   title: 'Mash in',
   planned: [{ key: 'grist_kg', label: 'Grist', value: 3.7, unit: 'kg' }],
+  actual: {},
+  note: null,
   doneAt: null,
 };
 
@@ -19,6 +21,8 @@ const boil: BatchStep = {
   position: 1,
   title: 'Boil',
   planned: [{ key: 'boil_min', label: 'Boil time', value: 60, unit: 'min' }],
+  actual: {},
+  note: null,
   doneAt: null,
 };
 
@@ -31,6 +35,7 @@ const batch: BatchDetail = {
   brewDate: '2026-12-05',
   status: 'plan',
   og: 1.0402,
+  measuredOG: null,
   fg: 1.008,
   abv: 4.1,
   ibu: 38.3,
@@ -104,5 +109,120 @@ describe('batch page', () => {
     expect(
       await screen.findByRole('heading', { name: 'Batch not found' }),
     ).toBeInTheDocument();
+  });
+
+  it('saves a changed actual with Enter and marks the step', async () => {
+    let steps = [mashIn, boil];
+    let sent: unknown;
+
+    server.use(
+      http.get('/api/batches/7', () => HttpResponse.json({ ...batch, steps })),
+      http.patch('/api/batches/7/steps/101', async ({ request }) => {
+        sent = await request.json();
+        const saved = { ...mashIn, actual: { grist_kg: 3.9 } };
+        steps = [saved, boil];
+
+        return HttpResponse.json(saved);
+      }),
+    );
+
+    renderApp('/batches/7');
+
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Mash in/ }));
+    const grist = screen.getByRole('spinbutton', { name: /^Grist/ });
+    await user.clear(grist);
+    await user.type(grist, '3.9{Enter}');
+
+    expect(await screen.findByText('differs from plan')).toBeInTheDocument();
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+    expect(sent).toEqual({ actual: { grist_kg: 3.9 }, note: '' });
+  });
+
+  it('saves a note and shows it', async () => {
+    let steps = [mashIn, boil];
+    let sent: unknown;
+
+    server.use(
+      http.get('/api/batches/7', () => HttpResponse.json({ ...batch, steps })),
+      http.patch('/api/batches/7/steps/101', async ({ request }) => {
+        sent = await request.json();
+        const saved = {
+          ...mashIn,
+          actual: { grist_kg: mashIn.planned[0].value },
+          note: 'Mash ph 5.3',
+        };
+        steps = [saved, boil];
+
+        return HttpResponse.json(saved);
+      }),
+    );
+
+    renderApp('/batches/7');
+    const user = userEvent.setup();
+    await user.click(await screen.findByRole('button', { name: /^Mash in/ }));
+    await user.type(
+      screen.getByRole('textbox', { name: 'Note' }),
+      'Mash ph 5.3',
+    );
+    await user.click(await screen.findByRole('button', { name: 'Save' }));
+
+    expect(await screen.findByText('Mash ph 5.3')).toBeInTheDocument();
+    expect(sent).toEqual({
+      actual: { grist_kg: mashIn.planned[0].value },
+      note: 'Mash ph 5.3',
+    });
+  });
+
+  it('cancels with Escape and keeps the old value', async () => {
+    let sent = false;
+
+    server.use(
+      http.get('/api/batches/7', () => HttpResponse.json(batch)),
+      http.patch('/api/batches/7/steps/101', async () => {
+        sent = true;
+
+        return HttpResponse.json(mashIn);
+      }),
+    );
+
+    renderApp('/batches/7');
+    const user = userEvent.setup();
+    const mashInRow = await screen.findByRole('button', { name: /^Mash in/ });
+    await user.click(mashInRow);
+    const grist = screen.getByRole('spinbutton', { name: /^Grist/ });
+    await user.clear(grist);
+    await user.type(grist, '4.5');
+    await user.keyboard('{Escape}');
+
+    expect(screen.queryByRole('spinbutton')).not.toBeInTheDocument();
+
+    await user.click(mashInRow);
+
+    expect(screen.getByRole('spinbutton', { name: /^Grist/ })).toHaveValue(
+      mashIn.planned[0].value,
+    );
+    expect(sent).toBe(false);
+  });
+
+  it('marks only the step whose actual differs from its plan', async () => {
+    server.use(
+      http.get('/api/batches/7', () =>
+        HttpResponse.json({
+          ...batch,
+          steps: [
+            { ...mashIn, actual: { grist_kg: mashIn.planned[0].value } },
+            { ...boil, actual: { boil_min: 75 } },
+          ],
+        }),
+      ),
+    );
+
+    renderApp('/batches/7');
+
+    expect(await screen.findAllByText('differs from plan')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /^Boil/ })).toHaveTextContent(
+      'differs from plan',
+    );
   });
 });
