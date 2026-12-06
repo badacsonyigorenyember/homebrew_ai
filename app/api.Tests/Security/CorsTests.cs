@@ -1,0 +1,22 @@
+namespace HomebrewApp.Tests.Security;
+
+[Collection(nameof(ApiCollection))]
+public class CorsTests(ApiFactory factory)
+{
+    [Fact]
+    public async Task Preflight_FromTauriOrigin_IsAllowed()
+    {
+        var client = factory.CreateClientWithoutApiKey();
+        var request = new HttpRequestMessage(HttpMethod.Options, "api/batches");
+        request.Headers.Add("Origin", "tauri://localhost");
+        request.Headers.Add("Access-Control-Request-Method", "POST");
+        request.Headers.Add("Access-Control-Request-Headers", "content-type,x-api-key");
+
+        var response = await client.SendAsync(request);
+
+        Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin"), "tauri://localhost");
+        Assert.Contains("X-Api-Key", Assert.Single(response.Headers.GetValues("Access-Control-Allow-Headers")));
+    }
+
+
+}
