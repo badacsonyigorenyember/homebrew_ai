@@ -322,7 +322,7 @@ public class BatchEndpointsTests(ApiFactory factory)
     {
         var client = factory.CreateClient();
         var created = await CreateTestBatch(client);
-        var rest = (await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "saccharification rest");
+        var rest = await GetRest(client, created);
 
         var response = await PatchStep(
             client,
@@ -345,7 +345,7 @@ public class BatchEndpointsTests(ApiFactory factory)
     {
         var client = factory.CreateClient();
         var created = await CreateTestBatch(client);
-        var rest = (await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "saccharification rest");
+        var rest = await GetRest(client, created);
 
         var response = await PatchStep(
             client,
@@ -359,7 +359,7 @@ public class BatchEndpointsTests(ApiFactory factory)
         Assert.NotNull(problem);
 
         Assert.Equal(["Actual.bogus"], problem.Errors.Keys);
-        Assert.Empty((await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "saccharification rest").Actual);
+        Assert.Empty((await GetRest(client, created)).Actual);
 
         await DeleteBatch(created.Id);
     }
@@ -369,7 +369,7 @@ public class BatchEndpointsTests(ApiFactory factory)
     {
         var client = factory.CreateClient();
         var created = await CreateTestBatch(client);
-        var rest = (await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "saccharification rest");
+        var rest = await GetRest(client, created);
 
         var response = await PatchStep(
             client,
@@ -383,7 +383,7 @@ public class BatchEndpointsTests(ApiFactory factory)
         Assert.NotNull(problem);
 
         Assert.Equal(["Must be a number."], problem.Errors["Actual.temp_c"]);
-        Assert.Empty((await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "saccharification rest").Actual);
+        Assert.Empty((await GetRest(client, created)).Actual);
 
         await DeleteBatch(created.Id);
     }
@@ -460,4 +460,7 @@ public class BatchEndpointsTests(ApiFactory factory)
 
         return batch;
     }
+
+    private static async Task<BatchStepResponse> GetRest(HttpClient client, BatchResponse created) =>
+        (await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "saccharification rest");
 }
