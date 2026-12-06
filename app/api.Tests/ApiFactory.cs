@@ -71,6 +71,13 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
     }
 
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+
+        client.DefaultRequestHeaders.Add(ApiKeyFilter.HeaderName, TestApiKey);
+    }
+
     private async Task RunSqlFileAsync(string pathInContainer, params string[] variables)
     {
         var command = new List<string>
@@ -98,12 +105,5 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         {
             throw new InvalidOperationException($"{pathInContainer} failed with error: {result.Stderr}");
         }
-    }
-
-    protected override void ConfigureClient(HttpClient client)
-    {
-        base.ConfigureClient(client);
-
-        client.DefaultRequestHeaders.Add(ApiKeyFilter.HeaderName, TestApiKey);
     }
 }
