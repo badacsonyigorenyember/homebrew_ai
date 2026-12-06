@@ -18,7 +18,11 @@ has to be merged into `main`, because every ticket branch starts from `main`.
 
 Brewing first (decided 2026-11-02): the path to a brew-day checklist is M0 and M1, 14 tickets.
 Hardening and the rest of the shell (M2) come right after; inventory is optional for brewing and
-comes last of the features (M7). Milestones are worked in order.
+comes last of the features (M7).
+
+After M1 (decided 2026-12-06): **M2 without a2-04 → M5 Devices → M3 → M4 → M7 → M8 → M6 with
+a2-04 → M9.** The AI panel, and its shell ticket a2-04, come last. The move to the server (M8)
+waits until the app has its skeleton (batches, recipes, inventory) and the API key (a2-01).
 
 ## M0 · Foundations
 
@@ -77,10 +81,12 @@ The AI panel's inventory tools (read inventory, update an item) are added at the
   functions · lock from brew day · measured ABV and attenuation.
 - **M4 · Recipes:** list endpoint and view · detail endpoint and view (items, process) · rendered
   sheet · start a recipe from a brief and follow its run · BeerJSON export.
-- **M5 · Pill:** check RAPT's API (O4) · device and reading tables · fake telemetry source ·
-  background sync with catch-up · RAPT client · assign a device to a batch · charts.
+- **M5 · Devices:** check the server's Bluetooth (O6) · settle O7 to O9 · the device bridge on the
+  server (Pill → fake Tilt) · device and reading tables · fake telemetry source ·
+  readings from the bridge · assign a device to a batch · charts.
 - **M6 · AI panel:** chat endpoint streaming over SSE · chat UI · saved history · read tools
   (recipes, batches, readings, books) · `open_view` · `create_recipe` · book questions with
   citations · proposals and confirm cards · tool-choice test set and response times.
-- **M8 · Desktop:** Tauri on Linux · the API in `docker-compose.yml` · Windows build.
-- **M9 · Android:** check Tauri Android (O5) · Android build · phone layout pass · LAN setup.
+- **M8 · Server and desktop:** Postgres, the API and the web page on the ROCK 4C+ server (SYSTEM.md
+  C2, O10) · Wake-on-LAN for the PC · Tailscale · Tauri on Linux · Windows build.
+- **M9 · Android:** check Tauri Android (O5) · Android build · phone layout pass.

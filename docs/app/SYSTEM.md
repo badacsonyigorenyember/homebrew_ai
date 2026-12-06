@@ -28,7 +28,7 @@ Pill readings), and the AI panel can show you any of it on request.
 | # | Constraint | From |
 |---|---|---|
 | C1 | One user (you). No multi-user hosting, no public URL. | PROJECT.md §2 non-goals |
-| C2 | Home network only. The backend runs on the Linux PC with the rest of the stack; clients reach it by LAN address. Remote access (a VPN) can be added later without code changes. | decided 2026-10-31 |
+| C2 | A home server that runs all the time, a Radxa ROCK 4C+, holds Postgres, the API, the web page's files and the device bridge. The Linux PC is the AI worker (Ollama, n8n's recipe pipeline, Docling): the server wakes it with Wake-on-LAN when an AI feature is used, so those features answer after a wait; everything else works with the PC off. Clients reach the server by LAN address, or from anywhere through Tailscale; no port forwarding. | decided 2026-10-31, server and Wake-on-LAN 2026-12-06 |
 | C3 | Desktop first. Development runs in the browser on Linux; Tauri desktop (Linux, then Windows) comes after the features; Android is the last milestone. | decided 2026-10-31 |
 | C4 | Brewing maths is never written in C# or TypeScript. Gravity, ABV, IBU, colour and scaling come from the existing SQL functions (`db/030_maths.sql` and later). | CLAUDE.md |
 | C5 | Database changes are hand-written `db/*.sql` files applied with `psql` as `postgres`. EF Core maps tables; it never creates or migrates them. | CLAUDE.md, OPERATIONS.md §4 |
@@ -39,17 +39,28 @@ Pill readings), and the AI panel can show you any of it on request.
 ## 3. Architecture
 
 ```
- Browser now · Tauri desktop later · Android last          Linux PC
+ Browser now · Tauri desktop later · Android last      Home server (ROCK 4C+, always on)
 ┌──────────────────────────────┐   HTTP + SSE    ┌───────────────────────────────────────────┐
-│ app/web  React + TypeScript  │   (LAN, API     │ app/api  ASP.NET Core (.NET 10)           │
+│ app/web  React + TypeScript  │  (LAN or Tail-  │ app/api  ASP.NET Core (.NET 10)           │
 │  menu · tabbed views ·       │◄───────────────►│  Features: Inventory · Recipes · Batches  │
-│  AI panel                    │      key)       │            Telemetry · Chat               │
+│  AI panel                    │  scale, API key)│            Devices · Chat                 │
 └──────────────────────────────┘                 │  EF Core + Npgsql ──► Postgres (app.*)    │
-                                                 │  Agent ──► Ollama (tool calling)          │
+                                                 │  Agent ──► Ollama on the PC               │
                                                  │     └──► n8n recipe-pipeline webhook      │
-                                                 │  BackgroundService ──► RAPT cloud API     │
+                                                 │  Device readings ◄── device bridge        │
+ RAPT Pill ───────── Bluetooth ─────────────────►│  device bridge ──► fake red Tilt ─────────┼──► Fercubator
+                                                 └─────────────────────┬─────────────────────┘
+                                                                       │ Wake-on-LAN, then HTTP
+                                                 Linux PC (AI worker, woken when needed)
+                                                 ┌─────────────────────▼─────────────────────┐
+                                                 │ Ollama · n8n recipe pipeline · Docling    │
                                                  └───────────────────────────────────────────┘
 ```
+
+The device bridge runs on the server and does what the phone did in
+[`docs/PILL-FERCUBATOR-BRIDGE.md`](../PILL-FERCUBATOR-BRIDGE.md): it reads the Pill's Bluetooth
+adverts and re-broadcasts them as a red Tilt, which the Fercubator regulates on. Whether it is part
+of the API or a service of its own is O7.
 
 - **The database is the source of truth.** BeerJSON is an adapter at the edge, for export now
   and import later.
@@ -76,7 +87,7 @@ names below are the decision, the numbers are not.
 | Data access | EF Core + Npgsql, mapping hand-written tables; SQL functions called directly | C4, C5 |
 | AI | Microsoft.Extensions.AI with the Ollama client | provider-neutral tool calling in .NET |
 | Streaming | Server-sent events (SSE) | one-way token and event stream over plain HTTP |
-| Background work | `BackgroundService` | the RAPT sync loop |
+| Background work | `BackgroundService` | the device readings (O7) |
 | API tests | xUnit, `WebApplicationFactory`, Testcontainers with the stack's `supabase/postgres` image | real HTTP and a throwaway database per run; the app's tables need that image's extensions |
 | UI tests | Vitest, React Testing Library, MSW | component tests with a faked API |
 | End-to-end tests | none in v1 | not needed yet |
@@ -177,18 +188,23 @@ screen the stepper becomes a "Brew day · 3/9" dropdown and the recipe moves bel
   measured ABV and attenuation come from SQL (`app.abv`), never from C# or TypeScript.
 - **F4.12** The batch's status follows the stepper phase and can be set by hand.
 
-### F5 · Pill telemetry
+### F5 · Devices: Pill and Fercubator
 
-- **F5.1** Register a device: kind (RAPT Pill), RAPT id, name.
-- **F5.2** A background service fetches readings (time, gravity, temperature, battery) from the
-  RAPT cloud: at start-up from the last stored reading up to now, then every 15 minutes
-  (configurable) while it runs. The PC does not have to run all the time.
-- **F5.3** The service reads from an `ITelemetrySource` interface; a fake source is built first,
-  so batches and charts can be built before the RAPT client.
+- **F5.1** Register a device: kind (RAPT Pill), Bluetooth address, name. The Fercubator's place in
+  the app is O9.
+- **F5.2** The device bridge on the server reads the Pill's plaintext Bluetooth adverts (time,
+  gravity, temperature, battery, gravity velocity; protocol in
+  [`docs/PILL-FERCUBATOR-BRIDGE.md`](../PILL-FERCUBATOR-BRIDGE.md) §4.1), keeps every reading, and
+  re-broadcasts the newest as a red Tilt for the Fercubator (§4.2). It stops the fake Tilt when
+  its newest reading is older than the fall-back time, so the Fercubator regulates on its wired
+  probe (§5). The RAPT cloud is not used: firmware 2.0 Pills no longer report to its legacy API,
+  which closes after 2026-12-31.
+- **F5.3** The app reads readings through an `ITelemetrySource` interface; a fake source is built
+  first, so batches and charts can be built before the bridge.
 - **F5.4** Assign a device to a batch for a time window. The batch view's Ferment and Condition
   phases show gravity and temperature charts for that window.
-- **F5.5** The RAPT API key is configuration (an environment variable), never in the repo or the
-  database.
+- **F5.5** Secrets (for example an alert token or a BrewCreator login) are configuration
+  (environment variables), never in the repo or the database.
 
 ### F6 · AI panel
 
@@ -266,7 +282,10 @@ The API connects as its own Postgres role: read and write on its `app` tables, r
 ## 10. How the work is done
 
 **Milestones.** Brewing first: M0 and M1 are the shortest path to brewing with the app.
-Everything runs in the browser on Linux until M8.
+Everything runs in the browser on Linux until M8. After M1 the order is M2 without a2-04, M5, M3,
+M4, M7, M8, M6 with a2-04, M9 (decided 2026-12-06): the AI panel last, and the move to the server
+once the skeleton and the API key are built. Until then the API runs on the PC and the device
+bridge on the server.
 
 | # | Milestone | Delivers |
 |---|---|---|
@@ -275,11 +294,11 @@ Everything runs in the browser on Linux until M8.
 | M2 | Hardening and app shell | API key and CORS, generated API types, tabs, AI panel shell, settings, shared states (F1.2-F1.4, F1.6) |
 | M3 | Batches, the rest | the rest of F4: stepper and other phases, the other generator slices, dates, your own steps, order, timers, batch recipe edits, lock, measured ABV |
 | M4 | Recipes | F3 |
-| M5 | Pill | F5, the RAPT API checked first |
+| M5 | Devices | F5, the server's Bluetooth checked first (O6) |
 | M6 | AI panel | F6 without the inventory tools |
 | M7 | Inventory | F2 and the AI panel's inventory tools |
-| M8 | Desktop | Tauri on Linux, the API in `docker-compose.yml`, a Windows build |
-| M9 | Android | Tauri Android, the phone layout pass, LAN setup |
+| M8 | Server and desktop | Postgres, the API and the web page on the server (C2), Wake-on-LAN for the PC, Tailscale; Tauri on Linux, a Windows build |
+| M9 | Android | Tauri Android, the phone layout pass |
 
 **Tickets.** One ticket is the smallest slice that works end to end, sized for one to three
 sittings. Ids are `a<milestone>-<nn>-<slug>` (`a1-06-create-batch-api`); the folder name is also the
@@ -332,11 +351,24 @@ Decided 2026-10-31:
 - **O3 · Batch recipe edits:** process values follow an edit through the existing SQL process
   functions, called by the API. *Why: brewing maths stays in SQL (C4).*
 
+Decided 2026-12-06:
+
+- **Hosting (C2):** the ROCK 4C+ is the always-on server; the PC is the AI worker, woken by
+  Wake-on-LAN. *Why: you want the app reachable at any time from the phone and the PC; the
+  database is 85 MB, while Ollama's models are 95 GB and need the PC's GPU (measured 2026-12-06).*
+- **O4 · RAPT cloud:** dropped. The Pill's readings come from the device bridge on the server
+  (F5.2). *Why: firmware 2.0 Pills no longer report to the legacy RAPT API, and the bridge keeps
+  the Fercubator's control loop local.*
+
 Open:
 
 | # | Question | Checked when |
 |---|---|---|
-| O4 | RAPT cloud: history retention and rate limits (unverified; community tools show `GetTelemetry` with start and end dates) | start of M5, with your API key |
+| O6 | The server's Bluetooth: does it reach the Pill inside the chamber and the Fercubator, and does its advert start with the flags field (`02 01 06`) the Fercubator needs ([bridge spec](../PILL-FERCUBATOR-BRIDGE.md) §4.2)? The ROCK reads the Pill (your test, 2026-12-06); the Fercubator side is not checked yet | start of M5, on the ROCK |
+| O7 | The device bridge: part of the API, or a service of its own that the API reads from. Until M8 the API runs on the PC and the bridge on the server | M5 design |
+| O8 | The devices page: one list of devices with a fixed set of kinds and code per kind (proposed 2026-12-06, not agreed), or a page per device | M5 design |
+| O9 | The Fercubator: shown at all, read only, or controlled (target temperature, profiles) through BrewCreator's unofficial API ([bridge spec](../PILL-FERCUBATOR-BRIDGE.md) §9). Agreed way to settle it: try the API at the start of M5; if it does not work, the Fercubator is left out of the app and only the Pill's readings are used | start of M5, a try-out |
+| O10 | Does the `supabase/postgres` image run on the server's ARM processor (the app's tables need its extensions) | start of M8 |
 | O5 | Tauri Android maturity for this app | start of M9. It can wait: the UI is a plain web app talking HTTP, so if Tauri Android falls short the same build can be wrapped another way (for example Capacitor, or installed as a web app), and no earlier code depends on Tauri |
 
 PROJECT.md changes this design makes (agreed 2026-10-31):
@@ -392,3 +424,10 @@ PROJECT.md changes this design makes (agreed 2026-10-31):
   with its detail in `<details>` dropdowns (`lesson-guide.md`, "Extractions" and "Short form for
   familiar .NET steps"). The pre-commit hook formats the C# code and stages it again instead of
   refusing the commit.
+- 2026-12-06 · After M1: the ROCK 4C+ home server runs all the time and holds Postgres, the API,
+  the web page and the device bridge; the PC is the AI worker, woken by Wake-on-LAN (C2, §3, M8).
+  The RAPT cloud is dropped (O4): the bridge reads the Pill over Bluetooth and re-broadcasts it as
+  a Tilt for the Fercubator, as in [`docs/PILL-FERCUBATOR-BRIDGE.md`](../PILL-FERCUBATOR-BRIDGE.md)
+  (F5 rewritten; M5 is now Devices). New open questions O6 to O10.
+- 2026-12-06 · Order after M1: M2 without a2-04, M5, M3, M4, M7, M8, M6 with a2-04, M9 (§10).
+  O6: the ROCK reads the Pill. O9 is settled by trying BrewCreator's API at the start of M5.

@@ -4,7 +4,7 @@
 > is trying to do, how it is built, and how far along it is. If code and this file
 > disagree, one of them is wrong. Fix it, and record the fix in the [Progress log](#8-progress-log).
 >
-> Last updated: **2026-10-31**
+> Last updated: **2026-12-06**
 
 ---
 
@@ -144,6 +144,16 @@ in the API and calls this pipeline through its webhook. It is a second interface
 milestones: [`docs/app/SYSTEM.md`](docs/app/SYSTEM.md). M0 is built (2026-11-04) and M1, brew day, is built (2026-12-06); the app's UI and API
 have their own rows in the table above.
 
+**Hosting (decided 2026-12-06, not built):** a home server that runs all the time, a Radxa ROCK
+4C+, will hold Postgres, the app's API, its web page and the device bridge (the RAPT Pill read
+over Bluetooth and re-broadcast as a Tilt for the Fercubator,
+[`docs/PILL-FERCUBATOR-BRIDGE.md`](docs/PILL-FERCUBATOR-BRIDGE.md)). The PC stays the AI worker
+(Ollama, n8n, Docling), woken by the server with Wake-on-LAN when an AI feature is used. Clients
+reach the server on the LAN or through Tailscale. Until the move (app milestone M8), everything
+stays on the PC as in the table above. *Why: you want the app reachable at any time from the
+phone and the PC; the database is 85 MB, while Ollama's models are 95 GB and need the PC's GPU
+(measured 2026-12-06).*
+
 **Pipeline build (G0, decided 2026-10-12):**
 - Deterministic logic is SQL functions in `db/*.sql`, called from n8n's Postgres node; Code nodes
   only reshape JSON. *Why: pytest can call the functions directly, and the data is already in Postgres.*
@@ -157,6 +167,7 @@ have their own rows in the table above.
   *Why: a history of measured results without a commit for every run.*
 
 **Hardware:** Ryzen 9 9900X · Radeon RX 9070 XT (16 GB VRAM, RDNA 4 / gfx1201) · 32 GB RAM.
+Home server: Radxa ROCK 4C+ (not set up yet; its specs are not checked here).
 
 ---
 
@@ -260,6 +271,8 @@ Several of these are lessons from the first build (see §9).
 Newest first. One entry per meaningful change: what was done, and why if that is not obvious.
 
 ### 2026-12-06
+- App order after M1 ([`docs/app/README.md`](docs/app/README.md) "Order"): M2 without the AI panel shell (a2-04), then M5 Devices, M3, M4, M7, the move to the server (M8), and the AI panel (M6 with a2-04) last. *Why: the devices are next by your choice; the server move waits for the API key and the app's skeleton.* The ROCK reads the Pill (your test). The Fercubator is decided by trying BrewCreator's unofficial API at the start of M5; if it does not work, the app uses only the Pill's readings (SYSTEM.md O9).
+- Hosting and devices decided after M1 (§4 "Hosting"; [`docs/app/SYSTEM.md`](docs/app/SYSTEM.md) C2, §3, F5, §11). The ROCK 4C+ home server runs all the time and will hold Postgres, the app's API, its web page and the device bridge; the PC is the AI worker, woken by Wake-on-LAN. The RAPT cloud is dropped: firmware 2.0 Pills no longer report to its legacy API, which closes after 2026-12-31. The Pill → fake Tilt → Fercubator bridge you ran on a phone (spec copied to [`docs/PILL-FERCUBATOR-BRIDGE.md`](docs/PILL-FERCUBATOR-BRIDGE.md)) moves to the server. App milestone M5 is now Devices, and M8 adds the move to the server. Open in SYSTEM.md: the server's Bluetooth range and advert flags (O6), the bridge's shape (O7), the devices page (O8), the Fercubator's role (O9), the Postgres image on ARM (O10). Measured for the decision: database 85 MB (`kb` 42 MB, `app` 24 MB), Ollama's models 95 GB, the running containers about 5.5 GB of memory. Nothing built.
 - `app-ticket` ships without asking ([`SKILL.md`](.claude/skills/app-ticket/SKILL.md)). When the final round (test review, or review for a ticket without tests) has no findings at all, Ship starts in the same turn; Ship no longer asks "Ship it?", and stops on any failing check instead. *Why: you always answered yes, so the question only added a round trip.*
 - App ticket a1-10 (Actual values and notes) shipped ([`docs/app/finished/a1-10-brew-day-actuals/`](docs/app/finished/a1-10-brew-day-actuals/)); this completes M1, brew day. `GET /api/batches/{id}` returns each step's `actual` values and `note`, and the batch's `measuredOG`, the `og` actual value of the Measure OG step (`null` until it has one). `PATCH /api/batches/{id}/steps/{stepId}` also takes `actual` (it replaces the step's actual values; each key must be a planned key and each value a JSON number, otherwise a 400 with a message per `Actual.<key>` and nothing saved) and `note` (blank saved as `null`); a field left out stays as it is. `/batches/:id`: tapping a step's row opens a form with a number field per planned value, starting at the saved actual or the planned value, and a note; Enter or Save saves and closes it, Escape or Cancel closes it without saving; a step whose actual differs from its plan shows "differs from plan", its note shows under it, and the header shows Measured OG beside OG. The tick box became its own 44 px target with a hidden title. Two extractions: `readJson` for the five fetch functions in `api.ts`, `KeyNumber` for the header's numbers. Measured in the browser and with curl against the stack 2026-12-06: AC1–AC5 met (review.md, round 1). Tests: four API tests (actual values and note saved, unknown key, a number sent as a string, measured OG) on two new helpers (`PatchStep`, used by every PATCH test, and `GetRest`), and four component tests in `batchPage.test.tsx` (Enter saves and marks, note, Escape cancels, only a differing step is marked); each failed when its code was broken (review.md). `dotnet build` 0 warnings, `dotnet test` 29 passed, web checks pass with 22 tests. Two review rounds, three test review rounds. `app/README.md` describes the fields, the 400 messages and the step editor.
 
