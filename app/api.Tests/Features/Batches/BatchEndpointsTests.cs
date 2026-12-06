@@ -266,8 +266,7 @@ public class BatchEndpointsTests(ApiFactory factory)
         var stepId = (await GetBatch(client, created.Id)).Steps[0].Id;
         var now = factory.Clock.GetUtcNow().UtcDateTime;
 
-        var response =
-            await client.PatchAsJsonAsync($"/api/batches/{created.Id}/steps/{stepId}", new UpdateStepRequest(true));
+        var response = await PatchStep(client, created.Id, stepId, new UpdateStepRequest(true));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -286,11 +285,9 @@ public class BatchEndpointsTests(ApiFactory factory)
         var client = factory.CreateClient();
         var created = await CreateTestBatch(client);
         var stepId = (await GetBatch(client, created.Id)).Steps[0].Id;
-        var url = $"/api/batches/{created.Id}/steps/{stepId}";
 
-        await client.PatchAsJsonAsync(url, new UpdateStepRequest(true));
-        var response =
-            await client.PatchAsJsonAsync(url, new UpdateStepRequest(false));
+        await PatchStep(client, created.Id, stepId, new UpdateStepRequest(true));
+        var response = await PatchStep(client, created.Id, stepId, new UpdateStepRequest(false));
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
 
@@ -311,8 +308,7 @@ public class BatchEndpointsTests(ApiFactory factory)
         var secondBatch = await CreateTestBatch(client);
         var stepOfSecond = (await GetBatch(client, secondBatch.Id)).Steps[0].Id;
 
-        var response = await client.PatchAsJsonAsync($"/api/batches/{firstBatch.Id}/steps/{stepOfSecond}",
-            new UpdateStepRequest(true));
+        var response = await PatchStep(client, firstBatch.Id, stepOfSecond, new UpdateStepRequest(true));
 
         Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
         Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
@@ -361,6 +357,9 @@ public class BatchEndpointsTests(ApiFactory factory)
 
         await context.Batches.ExecuteDeleteAsync();
     }
+
+    private Task<HttpResponseMessage> PatchStep<T>(HttpClient client, long batchId, long stepId, T request) =>
+        client.PatchAsJsonAsync($"/api/batches/{batchId}/steps/{stepId}", request);
 
     private static async Task<BatchDetailResponse> GetBatch(HttpClient client, long id)
     {
