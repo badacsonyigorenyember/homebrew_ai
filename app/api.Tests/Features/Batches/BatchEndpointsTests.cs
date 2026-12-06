@@ -364,6 +364,30 @@ public class BatchEndpointsTests(ApiFactory factory)
         await DeleteBatch(created.Id);
     }
 
+    [Fact]
+    public async Task UpdateStep_ActualAsString_Returns400MustBeANumber()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var rest = (await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "saccharification rest");
+
+        var response = await PatchStep(
+            client,
+            created.Id,
+            rest.Id,
+            new { actual = new { temp_c = "60" } });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+
+        var problem = await response.Content.ReadFromJsonAsync<HttpValidationProblemDetails>();
+        Assert.NotNull(problem);
+
+        Assert.Equal(["Must be a number."], problem.Errors["Actual.temp_c"]);
+        Assert.Empty((await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "saccharification rest").Actual);
+
+        await DeleteBatch(created.Id);
+    }
+
     private async Task<BatchResponse> CreateTestBatch(HttpClient client)
     {
         long recipeId;
