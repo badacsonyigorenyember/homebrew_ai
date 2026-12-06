@@ -111,7 +111,7 @@ describe('batch page', () => {
     ).toBeInTheDocument();
   });
 
-  it('saves a change actual with Enter and marks the step', async () => {
+  it('saves a changed actual with Enter and marks the step', async () => {
     let steps = [mashIn, boil];
     let sent: unknown;
 
