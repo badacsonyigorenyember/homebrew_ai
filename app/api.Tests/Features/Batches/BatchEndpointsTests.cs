@@ -388,6 +388,27 @@ public class BatchEndpointsTests(ApiFactory factory)
         await DeleteBatch(created.Id);
     }
 
+    [Fact]
+    public async Task GetBatch_OGStepHasActual_ReturnsItAsMeasuredOG()
+    {
+        var client = factory.CreateClient();
+        var created = await CreateTestBatch(client);
+        var batch = await GetBatch(client, created.Id);
+        var measureOg = (await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "Measure OG");
+
+        Assert.Null(batch.MeasuredOG);
+
+        await PatchStep(
+            client,
+            created.Id,
+            measureOg.Id,
+            new { actual = new { og = 1.044 } });
+
+        Assert.Equal(1.044m, (await GetBatch(client, created.Id)).MeasuredOG);
+
+        await DeleteBatch(created.Id);
+    }
+
     private async Task<BatchResponse> CreateTestBatch(HttpClient client)
     {
         long recipeId;
