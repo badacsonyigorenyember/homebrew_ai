@@ -394,7 +394,7 @@ public class BatchEndpointsTests(ApiFactory factory)
         var client = factory.CreateClient();
         var created = await CreateTestBatch(client);
         var batch = await GetBatch(client, created.Id);
-        var measureOg = (await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "Measure OG");
+        var measureOg = batch.Steps.Single(s => s.Title == "Measure OG");
 
         Assert.Null(batch.MeasuredOG);
 
