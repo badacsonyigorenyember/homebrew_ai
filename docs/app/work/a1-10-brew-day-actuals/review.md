@@ -55,3 +55,50 @@ No new findings. The ACs were checked in round 1; the two commits change markup 
 text only.
 
 Verdict: ready for tests
+
+# Test review
+
+## Round 1 · 2026-12-06 · bb51ced
+
+Checks: `dotnet build -warnaserror` ok (0 warnings) · `dotnet test` 29 passed · `npm run lint`
+ok · `npm run typecheck` ok · `npm test -- --run` 22 passed · `npm run build` ok (only Vite's
+chunk-size advisory) · `npx prettier --check .` ok.
+
+Break-the-code check: each break was made in the real file, the one test run, the edit undone,
+and `git diff` compared with the one saved before (all unchanged; `git status` shows only the
+husky change outside the ticket).
+
+| Test | Behaviour (AC) | Broke | Failed? |
+|---|---|---|---|
+| `UpdateStep_ActualAndNote_AreSaved` | AC1, AC2 | removed `step.Note = …` | yes: *Strings differ · Expected: "Overshot strike temp" · Actual: null* |
+| same | | removed `step.Actual = …` | yes: *Dictionaries differ · Expected: [["temp_c"] = 67, ["minutes"] = 60] · Actual: []* |
+| `UpdateStep_UnknownActualKey_Returns400ForThatKey` | AC3 | `planned.All(p => p.Key != key)` → `planned.Count == 0` | yes: *Expected: BadRequest · Actual: OK* |
+| `UpdateStep_ActualAsString_Returns400MustBeANumber` | AC3 | removed the `ValueKind` check | yes: *Expected: BadRequest · Actual: InternalServerError* |
+| `GetBatch_OGStepHasActual_ReturnsItAsMeasuredOG` | AC5 | `TryGetValue("og", …)` → `"OG"` | yes: *Expected: 1.044 · Actual: null* |
+| `saves a change actual with Enter and marks the step` | AC1, AC4 | removed `step={'any'}` | yes: *Unable to find an element with the text: differs from plan* |
+| same | | `valueAsNumber: false` | yes: the same message |
+| `saves a note and shows it` | AC2 | dropped `note` from `saveStep`'s body | yes: *expected { actual: { grist_kg: 3.7 } } to deeply equal { actual: { grist_kg: 3.7 }, …(1) }* |
+| `cancels with Escape and keeps the old value` | AC4 | removed `onKeyDown` from the form | yes: *expected document not to contain element, found &lt;input* |
+| `marks only the step whose actual differs from its plan` | AC1 | dropped `!== p.value` from `differsFromPlan` | yes: *expected [ &lt;span …(3)&gt;&lt;/span&gt;, …(1) ] to have a length of 1 but got 2* |
+
+Needed and reliable: every test is tied to an AC and checks what the user or the client sees,
+none duplicates another or tests framework behaviour, and none depends on time, order,
+randomness or the network (MSW and the test container stand in for them).
+
+| # | Axis | Severity | Where | Finding | Why it matters | Learn more |
+|---|---|---|---|---|---|---|
+| 1 | Standards | should fix | `app/api.Tests/Features/Batches/BatchEndpointsTests.cs:325, 348, 362, 372, 386` (and 397) | The same lookup, `(await GetBatch(client, created.Id)).Steps.Single(s => s.Title == "saccharification rest")`, is written five times, so the seed's step title is too. | Five copies of a string that comes from the test seed: when the seed's title changes, five lines change, and a typo in one of them gives a confusing *Sequence contains no matching element*. A helper `GetStep(HttpClient client, long batchId, string title)` returning `BatchStepResponse`, next to `GetBatch`, says what the line does; T4's `"Measure OG"` lookup (line 397) uses it too. The rest step's title can then be one `private const string` at the top of the class, named for what it is. | [Extract Function](https://refactoring.com/catalog/extractFunction.html) |
+| 2 | Standards | should fix | `app/web/src/features/batches/batchPage.test.tsx:152, 171, 199, 209` | `3.7` is written four times where it means "Mash in's planned grist", the value already in the `mashIn` fixture (line 13). | The test says *a value that equals the plan*, but the code says *3.7*: a reader has to look up line 13 to see why, and changing the fixture breaks three tests with messages about 3.7. Read it from the fixture, `mashIn.planned[0].value`, or a `const` named for it next to `mashIn`. Leave the test's own inputs as literals (3.9, 4.5, 75, the note text): they are the data the test is about, and seeing them in the test is the point. | [Kent C. Dodds, "AHA testing"](https://kentcdodds.com/blog/aha-testing) |
+| 3 | Standards | nice to have | `app/api.Tests/Features/Batches/BatchEndpointsTests.cs:396-397` | T4 reads the batch twice: `batch` on line 396, then again for `measureOg` on 397. | `batch.Steps` already has the step; one read is enough. (Gone anyway if #1's helper is used.) | |
+| 4 | Standards | nice to have | `app/web/src/features/batches/batchPage.test.tsx:114` | The test name says "saves a change actual". | The name is what a failing run prints; "a changed actual" reads as the behaviour. | |
+| 5 | Standards | nice to have | `app/api/Features/Batches/BrewDaySteps.cs:92`, `app/api/Features/Batches/BatchEndpoints.cs:291, 293` | `BrewDaySteps` writes the Measure OG step with source `"og"` and planned key `"og"`; `MeasuredOG` finds it by the same two strings in another file. | Two files agree on a string with nothing in the code linking them. A `public const string` on `BrewDaySteps` (used by both) makes the link visible and a typo a compile error. `GetBatch_OGStepHasActual_ReturnsItAsMeasuredOG` already catches a mismatch (measured: the `"OG"` break), which is why this is not more severe. | [const keyword](https://learn.microsoft.com/dotnet/csharp/language-reference/keywords/const) |
+
+Done well:
+
+- `PatchStep` is used by every PATCH in the file, the three existing tests included.
+- T2 and T3 check that a refused request saved nothing, not only the status.
+- T3 sends `"60"`, a number as a string: the case that proves the `ValueKind` check, not just
+  an obvious `"abc"`.
+
+Verdict: ready to ship (no must-fix). #1 and #2 answer your question about magic values and are
+worth a round 2 first.
