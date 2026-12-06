@@ -58,6 +58,15 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await RunSqlFileAsync("/seed/seed.sql", "process=" + process);
     }
 
+    public HttpClient CreateClientWithoutApiKey()
+    {
+        var client = CreateClient();
+
+        client.DefaultRequestHeaders.Remove(ApiKeyFilter.HeaderName);
+
+        return client;
+    }
+
     async Task IAsyncLifetime.DisposeAsync()
     {
         await _container.DisposeAsync();
