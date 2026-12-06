@@ -475,8 +475,12 @@ $RECYCLE.BIN/
 *.msm
 *.msp
 
+
 # Windows shortcuts
 *.lnk
 
 # Vim temporary swap files
 *.swp
+
+# API key related env
+http-client.private.env.json
