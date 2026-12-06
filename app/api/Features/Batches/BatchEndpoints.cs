@@ -90,7 +90,7 @@ public static class BatchEndpoints
 {
     public static IEndpointRouteBuilder MapBatchEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        var group = endpoints.MapGroup("/api/batches");
+        var group = endpoints.MapGroup("/batches");
 
         group.MapGet("/", ListBatches);
 

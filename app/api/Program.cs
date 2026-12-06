@@ -32,7 +32,9 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-app.MapHealthEndpoint()
+var api = app.MapGroup("/api");
+
+api.MapHealthEndpoint()
     .MapRecipeEndpoints()
     .MapBatchEndpoints();
 

@@ -20,7 +20,7 @@ public static class RecipeEndpoints
 {
     public static IEndpointRouteBuilder MapRecipeEndpoints(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGroup("/api/recipes")
+        endpoints.MapGroup("/recipes")
             .MapGet("/brewable", GetBrewableRecipes);
         return endpoints;
     }
