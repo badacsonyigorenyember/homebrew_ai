@@ -199,4 +199,25 @@ describe('batch page', () => {
     expect(screen.getByRole('spinbutton', { name: /^Grist/ })).toHaveValue(3.7);
     expect(sent).toBe(false);
   });
+
+  it('marks only the step whose actual differs from its plan', async () => {
+    server.use(
+      http.get('/api/batches/7', () =>
+        HttpResponse.json({
+          ...batch,
+          steps: [
+            { ...mashIn, actual: { grist_kg: 3.7 } },
+            { ...boil, actual: { boil_min: 75 } },
+          ],
+        }),
+      ),
+    );
+
+    renderApp('/batches/7');
+
+    expect(await screen.findAllByText('differs from plan')).toHaveLength(1);
+    expect(screen.getByRole('button', { name: /^Boil/ })).toHaveTextContent(
+      'differs from plan',
+    );
+  });
 });
