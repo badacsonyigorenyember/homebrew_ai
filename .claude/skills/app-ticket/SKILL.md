@@ -24,6 +24,10 @@ want now.
 | `review`, no must-fix left | tests | **Test lesson**, or **Ship** when the ticket needs no tests |
 | `tests` or `test-review` | review the tests | **Test review** (a new round each time) |
 | `test-review`, no must-fix left | ship | **Ship** |
+
+A clean final round ships on its own: when the test review round (or the review round, for a
+ticket that needs no tests) has no findings at all, no must-fix, should fix or nice to have,
+go straight on to **Ship** in the same turn, without waiting for the user to say ship.
 | `done` | anything | say it is done, where it was merged, and that it is in `docs/app/finished/` |
 
 ## Rules for every stage
@@ -88,7 +92,8 @@ Set `Stage: test-review`.
    it exists. All must pass. Earlier results do not count.
 4. Show the user: what the ticket delivered (by AC), the checks run and their results, the
    user's commits on the branch (`git log --oneline main..`), and any of the ticket's files still
-   uncommitted. Ask once: "Ship it?" Wait for yes.
+   uncommitted. Then carry on; do not ask "Ship it?". The user's "ship", or a clean final round,
+   is the go-ahead.
 5. The user commits step by step (lesson-guide "Every step is a commit"), so usually nothing is
    left. If some of the user's work is still uncommitted, commit it on the branch: `git add`
    explicit paths only (never `-A` or `.`), one line, at most 60 characters, no body or trailer
@@ -106,7 +111,7 @@ Set `Stage: test-review`.
    planning session (SYSTEM.md §10).
 
 Stop and report instead of forcing: a merge conflict, a refused `pull --ff-only`, a switch that
-would overwrite local changes, a failing check on `main`. Never `--force`, `reset --hard` or
+would overwrite local changes, a failing check (step 3 on the branch, or on `main`). Never `--force`, `reset --hard` or
 `--no-verify`.
 
 ## Red flags: stop
