@@ -37,3 +37,21 @@ Done well:
 - The tick box is its own 44 px label with an `sr-only` title, so the a1-09 tests still find the checkbox by name and pass unchanged.
 
 Verdict: ready for tests
+
+## Round 2 · 2026-12-06 · f2a4f75
+
+Checks: `dotnet build` ok (0 warnings) · `dotnet test` 25 passed · `npm run lint` ok ·
+`npm run typecheck` ok · `npm test -- --run` 18 passed · `npm run build` ok (only Vite's
+chunk-size advisory) · `prettier --check src` ok.
+
+Round 1 findings:
+
+- #1 fixed (393aad2): the Save and Cancel `Field` is now a sibling of the note's `Field` inside
+  `FieldGroup`; the form and its `onKeyDown` are unchanged, so Enter and Escape behave as in round 1.
+- #2 fixed (393aad2): one import from `@/components/ui/field`.
+- #3 fixed (f2a4f75): "Must be a number." now ends with a full stop.
+
+No new findings. The ACs were checked in round 1; the two commits change markup and a message
+text only.
+
+Verdict: ready for tests
