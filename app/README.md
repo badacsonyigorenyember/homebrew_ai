@@ -48,17 +48,20 @@ It uses the `http` profile in `api/Properties/launchSettings.json`: it listens o
 | Recipes that can be brewed          | `GET http://localhost:5080/api/recipes/brewable`: the recipes with a saved process, newest first                                            |
 | Batches                             | `GET http://localhost:5080/api/batches`: every batch, latest brew date first                                                                |
 | New batch                           | `POST http://localhost:5080/api/batches` with `{"recipeId": …, "name": "…", "brewDate": "yyyy-mm-dd"}`: copies the recipe into a batch with its brew-day steps |
-| One batch                           | `GET http://localhost:5080/api/batches/{id}`: the batch with its numbers, its items grouped as `fermentables`, `hops`, `yeast` and `extras`, and its brew-day steps in order |
-| Tick or untick a step               | `PATCH http://localhost:5080/api/batches/{id}/steps/{stepId}` with `{"done": true}` (sets the step's `doneAt` to now, UTC) or `{"done": false}` (clears it); answers the step. Without `done`, the step stays as it is |
+| One batch                           | `GET http://localhost:5080/api/batches/{id}`: the batch with its numbers, its items grouped as `fermentables`, `hops`, `yeast` and `extras`, and its brew-day steps in order, each with its `planned` and `actual` values, `note` and `doneAt`. `measuredOG` is the `og` actual value of the Measure OG step, `null` until it has one |
+| Update a step                       | `PATCH http://localhost:5080/api/batches/{id}/steps/{stepId}` with any of `done`, `actual` and `note`; answers the step. `{"done": true}` sets the step's `doneAt` to now (UTC), `{"done": false}` clears it. `{"actual": {"temp_c": 67, "minutes": 60}}` replaces the step's actual values with the ones sent (`{}` clears them); each key must be one of the step's planned keys. `{"note": "…"}` saves the note; a blank note is saved as `null`. A field that is left out stays as it is |
 
 Errors come back as problem details (`application/problem+json`): 400 with a message per field
 when `recipeId`, `name` or `brewDate` is missing, 400 for a recipe without a process or without an
 OG, 400 when the process lacks a key the steps need (the message names the key and the object it
 belongs in, for example `'strike_l'` at `$.mash.volumes`), 404 for an unknown recipe. Reading a
 batch: 404 for an unknown id (`There is no batch with id: …`); an id that is not a number is a
-404 with no body, because no route matches. Ticking: 404 for an unknown batch or step, or a step
-of another batch (`Batch 15 has no step with id: …`), 400 when `done` is not `true` or `false`,
-415 without `Content-Type: application/json`.
+404 with no body, because no route matches. Updating a step: 404 for an unknown batch or step, or a
+step of another batch (`Batch 15 has no step with id: …`), 400 when `done` is not `true` or
+`false`, 415 without `Content-Type: application/json`. An `actual` key the step does not plan, or
+a value that is not a JSON number (`"67"` in quotes included), is a 400 with a message per key,
+under `Actual.<key>`: `The step has no planned value 'bogus'.` or `Must be a number.`; nothing is
+saved then.
 
 The tick time comes from the `TimeProvider` registered in `api/Program.cs` (`TimeProvider.System`,
 the real clock), not from `DateTime.UtcNow`, so the tests can fix it
@@ -155,11 +158,15 @@ the new batch's page. A batch created there is as real as one from the `.http` f
 batches the same way ([Run the API](#run-the-api)).
 
 `/batches/<id>` reads the batch from `GET /api/batches/{id}`: its name, number, style and brew
-date, the OG, FG, ABV, IBU and SRM, the brew-day checklist ("Brew day · 3/14") and the recipe,
-beside the checklist from 1024 px wide and below it on narrower screens. Ticking a step's box
-sends the `PATCH`, then shows the time it was ticked; if saving fails, the row shows
-"Saving the step failed: <status>" and the box goes back. An unknown batch shows
-"Batch not found".
+date, the OG, Measured OG, FG, ABV, IBU and SRM, the brew-day checklist ("Brew day · 3/14") and
+the recipe, beside the checklist from 1024 px wide and below it on narrower screens. Ticking a
+step's box sends the `PATCH`, then shows the time it was ticked; if saving fails, the row shows
+"Saving the step failed: <status>" and the box goes back. Tapping the rest of a step's row opens
+it for editing: a number field per planned value, starting at the saved actual or else the
+planned value, and a note. Enter or **Save** sends `actual` and `note` and closes it; Escape or
+**Cancel** closes it without saving, and the fields start again from the saved values next time.
+A step whose actual value differs from its planned one shows "differs from plan", and its note
+shows under it. An unknown batch shows "Batch not found".
 
 | Script | What it does |
 |---|---|
