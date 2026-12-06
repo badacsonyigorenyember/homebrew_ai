@@ -102,3 +102,44 @@ Done well:
 
 Verdict: ready to ship (no must-fix). #1 and #2 answer your question about magic values and are
 worth a round 2 first.
+
+## Round 2 · 2026-12-06 · 04c9e26
+
+Checks, run on the committed branch in a scratch copy: `dotnet build -warnaserror` ok
+(0 warnings) · `dotnet format --verify-no-changes` ok · `dotnet test` 29 passed · `npm run lint`
+ok · `npm run typecheck` ok · `npm test -- --run` 22 passed · `npm run build` ok ·
+`npx prettier --check .` ok.
+
+Not reviewed: an unfinished `OGString` constant for round 1's #5, uncommitted in
+`app/api/Features/Batches/BatchEndpoints.cs` and `BrewDaySteps.cs` when this round started and
+gone from the working tree by its end; #5 is withdrawn below.
+
+Break-the-code check, repeated in the scratch copy for every test the fixes touched, each break
+undone and the file compared with the commit: T1 (removed `step.Note = …`), T2
+(`planned.Count == 0`), T3 (removed the `ValueKind` check), T4 (`"OG"`), C1 (removed
+`step={'any'}`), C2 (dropped `note` from the body), C3 (removed `onKeyDown`) and C4 (dropped
+`!== p.value`) all fail as in round 1.
+
+Round 1 findings:
+
+- #1 fixed (3ff272f): `GetRest` reads the rest step in one place; the title
+  `"saccharification rest"` is written once. T4's `"Measure OG"` lookup is used once, so it
+  rightly stays inline.
+- #2 fixed (00e1905): the four places read `mashIn.planned[0].value`; the test's own inputs
+  (3.9, 4.5, 75, the note) stay literal.
+- #3 fixed (04f08a7): T4 reads the batch once and takes the step from `batch.Steps`.
+- #4 fixed (04c9e26): "saves a changed actual with Enter and marks the step".
+- #5 withdrawn at the user's request: `"og"` is the name of a step source and a planned key,
+  not a value, and T4 already fails when the two sides disagree.
+
+| # | Axis | Severity | Where | Finding | Why it matters | Learn more |
+|---|---|---|---|---|---|---|
+| 6 | Standards | nice to have | `app/api.Tests/Features/Batches/BatchEndpointsTests.cs:464` | `GetRest` takes the whole `BatchResponse created`, but uses only its `Id`; `GetBatch` next to it takes `long id`. | Asking for only what a helper uses lets it work with any batch id (from `GetBatch`, a list, a second batch), and matches its neighbour. | |
+
+Done well:
+
+- `GetRest` is an expression-bodied `static` helper like `PatchStep`'s neighbours, and its name
+  says which step the tests use.
+- The fixture value is read where it means "the planned value", and only there.
+
+Verdict: ready to ship
