@@ -143,3 +143,18 @@ Done well:
 - The fixture value is read where it means "the planned value", and only there.
 
 Verdict: ready to ship
+
+## Round 3 · 2026-12-06 · 8e24c1a
+
+Checks: `dotnet build -warnaserror` ok (0 warnings) · `dotnet format --verify-no-changes` ok ·
+`dotnet test` 29 passed. Only `BatchEndpointsTests.cs` changed (8e24c1a); the web side is as in
+round 2.
+
+Round 2 findings:
+
+- #6 fixed: `GetRest(HttpClient client, long id)` takes the batch id, like `GetBatch`; its five
+  callers pass `created.Id`.
+
+No new findings.
+
+Verdict: ready to ship
