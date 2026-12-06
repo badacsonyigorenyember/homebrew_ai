@@ -2,6 +2,7 @@ using HomebrewApp.Data;
 using HomebrewApp.Features.Batches;
 using HomebrewApp.Features.Health;
 using HomebrewApp.Features.Recipes;
+using HomebrewApp.Security;
 
 using Microsoft.EntityFrameworkCore;
 
@@ -11,6 +12,14 @@ var conn = builder.Configuration.GetConnectionString("App")
            ?? throw new InvalidOperationException(
                "Connection string 'ConnectionStrings:App' is not set. " +
                "In development, store it in the API's user secrets; see app/README.md, \"Run the API\".");
+
+var apiKey = builder.Configuration["App:ApiKey"];
+if (string.IsNullOrEmpty(apiKey))
+{
+    throw new InvalidOperationException("The API key 'App:ApiKey' is not set. " +
+                                        "In development, store it in the API's user secrets; " +
+                                        "see app/README.md, \"Run the API\".");
+}
 
 // Add services to the container.
 // Learn more about configuring OpenAPI at https://aka.ms/aspnet/openapi
@@ -32,7 +41,8 @@ if (app.Environment.IsDevelopment())
     app.MapOpenApi();
 }
 
-var api = app.MapGroup("/api");
+var api = app.MapGroup("/api")
+    .AddEndpointFilter(new ApiKeyFilter(apiKey));
 
 api.MapHealthEndpoint()
     .MapRecipeEndpoints()

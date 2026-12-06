@@ -21,8 +21,6 @@ public class ApiKeyFilter(string apiKey) : IEndpointFilter
                 detail: "Send the API key in the X-Api-Key header.");
         }
 
-
-
-        return next(context);
+        return await next(context);
     }
 }
