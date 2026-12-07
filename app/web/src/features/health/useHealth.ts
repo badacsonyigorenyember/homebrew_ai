@@ -1,20 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { apiFetch } from '@/lib/apiFetch';
+import type { components } from '@/lib/apiSchema';
+import { apiClient, dataOrThrow } from '@/lib/apiClient';
 
-type HealthResponse = {
-  status: string;
-};
+export type HealthResponse = components['schemas']['HealthResponse'];
 
 async function fetchHealth(): Promise<HealthResponse> {
-  const response = await apiFetch('/api/health');
-
-  if (!response.ok) {
-    throw new Error(
-      `An error happened during health check: ${response.status}`,
-    );
-  }
-
-  return response.json();
+  return dataOrThrow(
+    await apiClient.GET('/api/health'),
+    'An error happened during health check',
+  );
 }
 
 export function useHealth() {
