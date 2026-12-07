@@ -203,9 +203,10 @@ It serves the page at `http://localhost:5173` and updates it on save. Stop it wi
 The page sends the API key from `web/.env.local` (a line `VITE_API_KEY=<your key>`; made in
 [Run the API](#run-the-api)). Vite reads that file when the dev server starts, so restart
 `npm run dev` after creating or changing it. Git ignores it (`*.local` in `web/.gitignore`).
-Every request to the API goes through `apiFetch` (`web/src/lib/apiFetch.ts`), which adds the
-`X-Api-Key` header; `web/src/vite-env.d.ts` declares `VITE_API_KEY`, and a misspelled name is a
-type error. With a missing or wrong key the API answers 401 and the badge shows "API down". The
+Every request to the API goes through `apiClient` (`web/src/lib/apiClient.ts`), which adds the
+`X-Api-Key` header and the page's own origin as the base URL; `web/src/vite-env.d.ts` declares
+`VITE_API_KEY`, and a misspelled name is a type error. The client is typed from the API's
+OpenAPI document ([Generated API types](#generated-api-types)). With a missing or wrong key the API answers 401 and the badge shows "API down". The
 value is not hidden from the page's users: `npm run build` writes it into the JavaScript in
 `dist/assets/`. That is fine for a page that runs only on your own machines; the settings page
 (a2-05) replaces this file.
@@ -245,19 +246,64 @@ shows under it. An unknown batch shows "Batch not found".
 | `npm test` | Vitest in watch mode: runs the tests, then again on every save; quit with `q` |
 | `npm test -- --run` | runs the tests once and exits (what the review and ship checks use) |
 | `npm run cleanup` | lint, typecheck, tests once, build, then format; stops at the first that fails |
+| `npm run gen:api` | writes the API types `src/lib/apiSchema.d.ts` from `../api/openapi/v1.json` ([Generated API types](#generated-api-types)) |
 
 The project pins TypeScript `~6.0.3` in `package.json`, not the global 7.0.2 from the Toolchain
 table: `typescript-eslint` 8.72 supports TypeScript below 6.1 only. Scripts and `npx tsc` use the
-project's version; a bare `tsc` in the terminal uses the global one.
+project's version; a bare `tsc` in the terminal uses the global one. `openapi-typescript` 7.13.0
+asks for TypeScript `^5.x`, so `npm ci` would refuse the install (`ERESOLVE`); the `overrides`
+entry in `package.json` gives it the project's TypeScript instead.
 
 Tests sit next to the component they test (`StatusBadge.test.tsx` beside `StatusBadge.tsx`).
 They run in jsdom, a browser page simulated inside Node, so no browser is needed;
 `src/test/setup.ts` loads the jest-dom matchers and clears the page after each test.
 
-No test talks to the real API. MSW answers every request in Node: `src/test/server.ts` holds the
-default answers (health `ok`, an empty batch list); a request nothing answers fails, and MSW
+No test talks to the real API. MSW answers every request in Node. `setup.ts` starts it as soon as
+the file loads, not in `beforeAll`: `apiClient` keeps the `fetch` it finds when it is created, so
+MSW has to be in place before that. `src/test/server.ts` holds the default answers (health `ok`,
+typed from the schema, and an empty batch list); a request nothing answers fails, and MSW
 prints `[MSW] Error: intercepted a request without a matching request handler`. A test that needs
 other data adds handlers with `server.use(…)`; `setup.ts` removes them after the test.
 `src/test/renderApp.tsx` draws the whole app, with its query client and an in-memory router, at
 the path it is given; the batch list and form tests are in
 `src/features/batches/batches.test.tsx`, the batch page's in `src/features/batches/batchPage.test.tsx`.
+
+## Generated API types
+
+The web app's types for the API are not written by hand; they come from the API's OpenAPI
+document, so a change on one side breaks the type check on the other.
+
+1. Every `dotnet build` of the API writes the document to `api/openapi/v1.json` (the
+   `Microsoft.Extensions.ApiDescription.Server` package; the folder and file name are set in
+   `api/HomebrewApp.csproj`). The build prints `Writing document named 'v1' to …`. To write it, the
+   build starts the API without a server and without your user secrets; the block at the top of
+   `api/Program.cs` gives it placeholder `ConnectionStrings:App` and `App:ApiKey` values for that
+   run only. The API's JSON numbers are strict (`api/Program.cs`), so the document describes
+   numbers as numbers, not as number-or-string.
+2. `npm run gen:api` in `app/web` turns that file into `web/src/lib/apiSchema.d.ts`
+   (`openapi-typescript`). The file says at the top that it is generated: never edit it by hand.
+   Prettier skips it (`web/.prettierignore`).
+3. `web/src/lib/apiClient.ts` is the one client (`openapi-fetch`, typed with that file): paths,
+   parameters and bodies are checked against the document, and every answer is typed.
+   `dataOrThrow` gives a call's data or throws `<failure text>: <status>`. The feature files name
+   the shapes they use from the schema (`features/batches/api.ts`, `features/health/useHealth.ts`).
+
+Both generated files are committed. After changing an endpoint or a response in the API:
+
+```bash
+dotnet build HomebrewApp.slnx
+```
+
+then, from `app/web`:
+
+```bash
+npm run gen:api
+```
+
+```bash
+npm run typecheck
+```
+
+The type check then shows every place in the web app (and in the fake API in
+`web/src/test/server.ts`) that no longer fits. Commit `v1.json` and `apiSchema.d.ts` with the
+change.
