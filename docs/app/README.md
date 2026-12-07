@@ -52,7 +52,7 @@ waits until the app has its skeleton (batches, recipes, inventory) and the API k
 
 | Ticket | Title | Blocked by | Stage |
 |---|---|---|---|
-| [a2-01](work/a2-01-api-key-and-cors/ticket.md) | API key and CORS | a1-10 | ready |
+| [a2-01](finished/a2-01-api-key-and-cors/ticket.md) | API key and CORS | a1-10 | done |
 | [a2-02](work/a2-02-openapi-types/ticket.md) | Types generated from the API | a2-01 | ready |
 | [a2-03](work/a2-03-tabs/ticket.md) | Tabs | a2-01 | ready |
 | [a2-04](work/a2-04-ai-panel-shell/ticket.md) | AI panel shell (worked at the start of M6) | a2-01 | ready |

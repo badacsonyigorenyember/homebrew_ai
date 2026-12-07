@@ -1,4 +1,5 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { apiFetch } from '@/lib/apiFetch';
 
 export type BatchStatus =
   'plan' | 'prep' | 'brew_day' | 'ferment' | 'condition' | 'package' | 'done';
@@ -128,19 +129,19 @@ async function readJson<T>(response: Response, failure: string): Promise<T> {
 }
 
 async function fetchBatches(): Promise<BatchSummary[]> {
-  const response = await fetch('/api/batches');
+  const response = await apiFetch('/api/batches');
 
   return readJson(response, 'Loading the batches failed');
 }
 
 async function fetchBrewableRecipes(): Promise<BrewableRecipe[]> {
-  const response = await fetch('/api/recipes/brewable');
+  const response = await apiFetch('/api/recipes/brewable');
 
   return readJson(response, 'Loading the recipes failed');
 }
 
 async function createBatch(request: CreateBatchRequest): Promise<CreatedBatch> {
-  const response = await fetch('/api/batches', {
+  const response = await apiFetch('/api/batches', {
     method: 'POST',
     headers: { 'Content-Type': 'application/json' },
     body: JSON.stringify(request),
@@ -154,7 +155,7 @@ async function createBatch(request: CreateBatchRequest): Promise<CreatedBatch> {
 }
 
 async function fetchBatch(id: number): Promise<BatchDetail | null> {
-  const response = await fetch(`/api/batches/${id}`);
+  const response = await apiFetch(`/api/batches/${id}`);
 
   if (response.status === 404) {
     return null;
@@ -167,7 +168,7 @@ async function tickStep(
   batchId: number,
   request: TickStepRequest,
 ): Promise<BatchStep> {
-  const response = await fetch(
+  const response = await apiFetch(
     `/api/batches/${batchId}/steps/${request.stepId}`,
     {
       method: 'PATCH',
@@ -183,7 +184,7 @@ async function saveStep(
   batchId: number,
   request: SaveStepRequest,
 ): Promise<BatchStep> {
-  const response = await fetch(
+  const response = await apiFetch(
     `/api/batches/${batchId}/steps/${request.stepId}`,
     {
       method: 'PATCH',

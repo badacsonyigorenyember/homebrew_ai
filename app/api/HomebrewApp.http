@@ -1,20 +1,24 @@
 @HomebrewApp_HostAddress = http://localhost:5080
 
 GET {{HomebrewApp_HostAddress}}/api/health
+X-Api-Key: {{ApiKey}}
 Accept: application/json
 
 ###
 
 GET {{HomebrewApp_HostAddress}}/api/recipes/brewable
+X-Api-Key: {{ApiKey}}
 Accept: application/json
 
 ###
 
 GET {{HomebrewApp_HostAddress}}/api/batches
+X-Api-Key: {{ApiKey}}
 Accept: application/json
 
 ### Create a batch: writes a real batch to the stack (delete trial batches afterwards)
 POST {{HomebrewApp_HostAddress}}/api/batches
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 {
@@ -25,12 +29,14 @@ Content-Type: application/json
 
 ### Missing fields: 400 with a message per field
 POST {{HomebrewApp_HostAddress}}/api/batches
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 {}
 
 ### Recipe without a process: 400
 POST {{HomebrewApp_HostAddress}}/api/batches
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 {
@@ -41,6 +47,7 @@ Content-Type: application/json
 
 ### Unknown recipe: 404
 POST {{HomebrewApp_HostAddress}}/api/batches
+X-Api-Key: {{ApiKey}}
 Content-Type: application/json
 
 {

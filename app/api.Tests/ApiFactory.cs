@@ -1,5 +1,7 @@
 using DotNet.Testcontainers.Builders;
 
+using HomebrewApp.Security;
+
 using Microsoft.AspNetCore.Hosting;
 using Microsoft.AspNetCore.Mvc.Testing;
 using Microsoft.AspNetCore.TestHost;
@@ -20,10 +22,9 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
             Username = "app_api",
             Password = _password
         }.ConnectionString;
-
     public FakeTimeProvider Clock { get; } = new(new DateTimeOffset(2026, 12, 05, 14, 0, 0, TimeSpan.Zero));
-
     public string AdminConnectionString => _container.GetConnectionString();
+    public const string TestApiKey = "test-api-key";
 
     private const string _password = "dummy_password";
 
@@ -57,6 +58,15 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
         await RunSqlFileAsync("/seed/seed.sql", "process=" + process);
     }
 
+    public HttpClient CreateClientWithoutApiKey()
+    {
+        var client = CreateClient();
+
+        client.DefaultRequestHeaders.Remove(ApiKeyFilter.HeaderName);
+
+        return client;
+    }
+
     async Task IAsyncLifetime.DisposeAsync()
     {
         await _container.DisposeAsync();
@@ -66,7 +76,15 @@ public class ApiFactory : WebApplicationFactory<Program>, IAsyncLifetime
     protected override void ConfigureWebHost(IWebHostBuilder builder)
     {
         builder.UseSetting("ConnectionStrings:App", AppApiConnectionString);
+        builder.UseSetting("App:ApiKey", TestApiKey);
         builder.ConfigureTestServices(services => services.AddSingleton<TimeProvider>(Clock));
+    }
+
+    protected override void ConfigureClient(HttpClient client)
+    {
+        base.ConfigureClient(client);
+
+        client.DefaultRequestHeaders.Add(ApiKeyFilter.HeaderName, TestApiKey);
     }
 
     private async Task RunSqlFileAsync(string pathInContainer, params string[] variables)

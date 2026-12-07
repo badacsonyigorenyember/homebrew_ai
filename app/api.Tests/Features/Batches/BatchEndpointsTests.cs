@@ -120,8 +120,7 @@ public class BatchEndpointsTests(ApiFactory factory)
             new CreateBatchRequest(recipeId, "Test name 1", new DateOnly(2026, 11, 25)));
         var content = await response.Content.ReadFromJsonAsync<ProblemDetails>();
 
-        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        response.AssertProblem(HttpStatusCode.BadRequest);
         Assert.Contains("process", content?.Detail);
     }
 
@@ -133,8 +132,7 @@ public class BatchEndpointsTests(ApiFactory factory)
         var response = await client.PostAsJsonAsync("/api/batches",
             new CreateBatchRequest(long.MaxValue, "Test name 1", new DateOnly(2026, 11, 25)));
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        response.AssertProblem(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -254,8 +252,7 @@ public class BatchEndpointsTests(ApiFactory factory)
 
         var response = await client.GetAsync($"/api/batches/{long.MaxValue}");
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        response.AssertProblem(HttpStatusCode.NotFound);
     }
 
     [Fact]
@@ -310,8 +307,7 @@ public class BatchEndpointsTests(ApiFactory factory)
 
         var response = await PatchStep(client, firstBatch.Id, stepOfSecond, new UpdateStepRequest(true));
 
-        Assert.Equal(HttpStatusCode.NotFound, response.StatusCode);
-        Assert.Equal("application/problem+json", response.Content.Headers.ContentType?.MediaType);
+        response.AssertProblem(HttpStatusCode.NotFound);
         Assert.Null((await GetBatch(client, secondBatch.Id)).Steps[0].DoneAt);
 
         await DeleteAllBatches();

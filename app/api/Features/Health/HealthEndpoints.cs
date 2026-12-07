@@ -10,7 +10,7 @@ public static class HealthEndpoints
 {
     public static IEndpointRouteBuilder MapHealthEndpoint(this IEndpointRouteBuilder endpoints)
     {
-        endpoints.MapGet("/api/health", HandleHealthCheck);
+        endpoints.MapGet("/health", HandleHealthCheck);
         return endpoints;
     }
 
