@@ -14,7 +14,7 @@ public class CorsTests(ApiFactory factory)
 
         var response = await client.SendAsync(request);
 
-        Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin"), "tauri://localhost");
+        Assert.Equal("tauri://localhost", Assert.Single(response.Headers.GetValues("Access-Control-Allow-Origin")));
         Assert.Contains("X-Api-Key", Assert.Single(response.Headers.GetValues("Access-Control-Allow-Headers")));
     }
 
