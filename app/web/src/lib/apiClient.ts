@@ -2,7 +2,7 @@ import createClient from 'openapi-fetch';
 import type { paths } from '@/lib/apiSchema';
 
 export const apiClient = createClient<paths>({
-  baseUrl: 'window.location.origin',
+  baseUrl: window.location.origin,
   headers: { 'X-Api-Key': import.meta.env.VITE_API_KEY },
 });
 
