@@ -1,4 +1,4 @@
-import type { BatchStatus, BatchSummary } from '@/features/batches/api';
+import type { BatchSummary } from '@/features/batches/api';
 import {
   Table,
   TableBody,
@@ -9,7 +9,7 @@ import {
 } from '@/components/ui/table';
 import { Link } from 'react-router';
 
-const statusLabels: Record<BatchStatus, string> = {
+const statusLabels: Record<string, string> = {
   plan: 'Plan',
   prep: 'Prep',
   brew_day: 'Brew day',
@@ -54,7 +54,9 @@ export function BatchList({ batches }: BatchListProps) {
               </TableCell>
               <TableCell>{styleText(batch)}</TableCell>
               <TableCell>{batch.brewDate}</TableCell>
-              <TableCell>{statusLabels[batch.status]}</TableCell>
+              <TableCell>
+                {statusLabels[batch.status] ?? batch.status}
+              </TableCell>
             </TableRow>
           ))}
         </TableBody>
@@ -76,7 +78,7 @@ export function BatchList({ batches }: BatchListProps) {
               {' · '}
               {batch.brewDate}
               {' · '}
-              {statusLabels[batch.status]}
+              {statusLabels[batch.status] ?? batch.status}
             </p>
           </li>
         ))}
