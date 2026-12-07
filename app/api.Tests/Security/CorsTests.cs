@@ -7,7 +7,7 @@ public class CorsTests(ApiFactory factory)
     public async Task Preflight_FromTauriOrigin_IsAllowed()
     {
         var client = factory.CreateClientWithoutApiKey();
-        var request = new HttpRequestMessage(HttpMethod.Options, "api/batches");
+        var request = new HttpRequestMessage(HttpMethod.Options, "/api/batches");
         request.Headers.Add("Origin", "tauri://localhost");
         request.Headers.Add("Access-Control-Request-Method", "POST");
         request.Headers.Add("Access-Control-Request-Headers", "content-type,x-api-key");
@@ -22,7 +22,7 @@ public class CorsTests(ApiFactory factory)
     public async Task Preflight_FromAnotherOrigin_NotAllowed()
     {
         var client = factory.CreateClientWithoutApiKey();
-        var request = new HttpRequestMessage(HttpMethod.Options, "api/batches");
+        var request = new HttpRequestMessage(HttpMethod.Options, "/api/batches");
         request.Headers.Add("Origin", "http://other.example");
         request.Headers.Add("Access-Control-Request-Method", "POST");
         request.Headers.Add("Access-Control-Request-Headers", "content-type,x-api-key");

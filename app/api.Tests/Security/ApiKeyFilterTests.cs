@@ -12,7 +12,7 @@ public class ApiKeyFilterTests(ApiFactory factory)
     {
         var client = factory.CreateClientWithoutApiKey();
 
-        var response = await client.GetAsync("api/batches");
+        var response = await client.GetAsync("/api/batches");
 
         response.AssertProblem(HttpStatusCode.Unauthorized);
     }
@@ -23,7 +23,7 @@ public class ApiKeyFilterTests(ApiFactory factory)
         var client = factory.CreateClientWithoutApiKey();
         client.DefaultRequestHeaders.Add(ApiKeyFilter.HeaderName, "wrong-api-key");
 
-        var response = await client.GetAsync("api/batches");
+        var response = await client.GetAsync("/api/batches");
 
         response.AssertProblem(HttpStatusCode.Unauthorized);
     }
@@ -33,7 +33,7 @@ public class ApiKeyFilterTests(ApiFactory factory)
     {
         var client = factory.CreateClient();
 
-        var response = await client.GetAsync("api/batches");
+        var response = await client.GetAsync("/api/batches");
 
         Assert.Equal(HttpStatusCode.OK, response.StatusCode);
     }
