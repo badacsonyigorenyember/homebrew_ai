@@ -1,6 +1,6 @@
 # a2-02 · Types generated from the API
 
-Stage: ready
+Stage: done
 Branch: `a2-02-openapi-types`
 Milestone: M2 · Requirements: §4 API types ([SYSTEM.md](../SYSTEM.md))
 Blocked by: a2-01
@@ -37,4 +37,14 @@ Not needed: the type check is the test; the existing tests cover behaviour.
 
 ## Deviations
 
-None yet.
+- 2026-12-07 · AC1: no app code reads the health answer's `status` (`HealthBadge` shows the
+  query's state), so the place that fails is the fake API in `src/test/server.ts`, whose health
+  handler is typed from the schema (lesson step 8).
+- 2026-12-07 · `BatchStatus` is deleted with the other hand-written types: the API sends
+  `status` as a plain string, so the batch list's label lookup takes any string and falls back to
+  the raw value. An enum on the API side would change the EF Core mapping, which this ticket does
+  not ask for.
+- 2026-12-07 · Needed to make the generated types usable, found while writing the lesson: the
+  API's JSON number handling becomes `Strict` (otherwise every number is typed `number | string`),
+  and `package.json` gets an `overrides` entry, because `openapi-typescript` 7.13.0 declares
+  TypeScript `^5.x` as its peer and the project uses `~6.0.3`.

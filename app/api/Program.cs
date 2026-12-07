@@ -1,3 +1,6 @@
+using System.Reflection;
+using System.Text.Json.Serialization;
+
 using HomebrewApp.Data;
 using HomebrewApp.Features.Batches;
 using HomebrewApp.Features.Health;
@@ -7,6 +10,14 @@ using HomebrewApp.Security;
 using Microsoft.EntityFrameworkCore;
 
 var builder = WebApplication.CreateBuilder(args);
+
+// The build-time OpenAPI generator runs this file without user secrets and only needs the endpoints,
+// so give it placeholder values to get past the config checks below.
+if (Assembly.GetEntryAssembly()?.GetName().Name == "GetDocument.Insider")
+{
+    builder.Configuration.AddInMemoryCollection(
+        new Dictionary<string, string?> { { "ConnectionStrings:App", "Host=unused" }, { "App:ApiKey", "unused" } });
+}
 
 var conn = builder.Configuration.GetConnectionString("App")
            ?? throw new InvalidOperationException(
@@ -32,6 +43,8 @@ builder.Services.AddDbContext<AppDbContext>(options =>
     options.UseQueryTrackingBehavior(QueryTrackingBehavior.NoTracking);
 });
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.ConfigureHttpJsonOptions(options =>
+    options.SerializerOptions.NumberHandling = JsonNumberHandling.Strict);
 
 var allowedOrigins = builder.Configuration.GetSection("App:AllowedOrigins").Get<string[]>() ?? [];
 
