@@ -99,3 +99,88 @@ Earlier findings:
 No new findings.
 
 Verdict: ready for tests
+
+# Test review
+
+## Round 1 · 2026-12-06 · 4b8d02c
+
+Checks: `dotnet build -warnaserror` ok (0 warnings) · `dotnet test` 34 passed (29 before, plus
+T1–T5) · `dotnet format --verify-no-changes` ok. No web code changed.
+
+T1–T5 are all committed, one commit per test; T5 was committed (`4b8d02c`) while this round
+ran, with the same code that was reviewed.
+
+Break-the-code: each break was made in `app/api/` from a saved copy of the file, the five tests
+run, and the copy put back; `git diff -- app/api/` was empty after every one.
+
+| Break | Where | Failed | Message |
+|---|---|---|---|
+| Filter removed from the `/api` group | `Program.cs` | T1, T2 | *Expected: Unauthorized, Actual: OK* |
+| Only an empty header refused (`header.Length == 0`) | `ApiKeyFilter.cs` | T2 only | *Expected: Unauthorized, Actual: OK* |
+| Comparison turned around (no `!`) | `ApiKeyFilter.cs` | T3 (and T1, T2) | *Expected: OK, Actual: Unauthorized* |
+| `TypedResults.Unauthorized()` instead of the problem | `ApiKeyFilter.cs` | T1, T2 | *Expected: "application/problem+json", Actual: null* |
+| `X-Api-Key` left out of `WithHeaders` | `Program.cs` | T4 | *Assert.Contains() Failure: Sub-string not found* |
+| `app.UseCors()` removed | `Program.cs` | T4 | *System.InvalidOperationException : The given header was not found.* |
+| `AllowAnyOrigin()` instead of the list | `Program.cs` | T4, T5 | T4: *Assert.Single() Failure: The collection did not contain any matching items*; T5: *Assert.False() Failure* |
+| `tauri://localhost` removed from `App:AllowedOrigins` | `appsettings.json` | T4 | *The given header was not found.* |
+
+| Test | Behaviour | Fails when broken | Needed | Reliable |
+|---|---|---|---|---|
+| T1 `Request_WithoutApiKey_Returns401Problem` | AC1, no key | yes | yes | yes |
+| T2 `Request_WithWrongKey_Returns401Problem` | AC1, wrong key | yes, and alone for the "only empty refused" break | yes | yes |
+| T3 `Request_WithRightKey_Returns200` | AC1, right key; the control | yes | yes | yes |
+| T4 `Preflight_FromTauriOrigin_IsAllowed` | AC3, allowed origin and header | yes, for four different breaks | yes | yes |
+| T5 `Preflight_FromAnotherOrigin_NotAllowed` | AC3, other origin | yes | yes | yes |
+
+The four switched `BatchEndpointsTests` still check status and content type (the
+`AssertProblem` body is the two lines they had); 34 passed.
+
+| # | Axis | Severity | Where | Finding | Why it matters | Learn more |
+|---|---|---|---|---|---|---|
+| 1 | Standards | should fix | `app/api.Tests/Security/CorsTests.cs:57` | `Assert.Single(values, "tauri://localhost")` is a different check from `Assert.Equal("tauri://localhost", Assert.Single(values))`, which step 7d asks for. The two-argument `Single` passes when *exactly one item equals* the value, whatever else the collection holds. Measured: `Assert.Single(new[] { "tauri://localhost", "*" }, "tauri://localhost")` passes. | Here the API never sends two values, so the test still catches every break above. But the overload reads like "the only value is X", and in a later test of a list (one batch in the answer, one step ticked) it will let extra items through without a word. `Assert.Single(collection)` returns the one item, then `Assert.Equal` checks it: "exactly one, and it is X". | [xUnit `Assert.Single`](https://api.xunit.net/v3/3.0.1/v3.3.0.1-Xunit.Assert.Single.html) |
+| 2 | Standards | nice to have | `ApiKeyFilterTests.cs:15, 26, 36`, `CorsTests.cs:50, 65` | The URLs are `"api/batches"`; every other test writes `"/api/batches"`. | Both work today, because the client's base address is `http://localhost/`. A relative path without the leading `/` is resolved against the base address's path, so the two would differ if the base address ever had one. One style across the test project also makes `grep "/api/batches"` find every use. | [`HttpClient.BaseAddress`, remarks](https://learn.microsoft.com/dotnet/api/system.net.http.httpclient.baseaddress) |
+
+Done well:
+
+- T2's arrange removes the key and adds a wrong one, so the request carries exactly one key
+  header; it is the only test that catches a filter that checks for a header but not its value.
+- `CreateClientWithoutApiKey` makes the preflights the requests a browser really sends, so T4 and
+  T5 also prove the key filter does not stand in a preflight's way.
+- The step commits follow the lesson one by one, each green.
+
+Verdict: fixes needed (finding 1)
+
+## Round 2 · 2026-12-07 · ecce803
+
+Checks: `dotnet build -warnaserror` ok (0 warnings) · `dotnet test` 34 passed ·
+`dotnet format --verify-no-changes` ok. No web or API code changed since round 1.
+
+Break-the-code for the changed assertion: `AllowAnyOrigin()` instead of the list in `Program.cs`
+(from a saved copy, put back; `git diff -- app/api/` empty afterwards). T4 now fails with
+*Assert.Equal() Failure: Strings differ, Expected: "tauri://localhost", Actual: "\*"*, and T5 with
+*Assert.False() Failure*. After the copy went back: 34 passed.
+
+Earlier findings:
+
+| # | Status | How checked |
+|---|---|---|
+| 1 | fixed | `CorsTests.cs:19` is `Assert.Equal("tauri://localhost", Assert.Single(…))`: exactly one value, and it is the origin |
+| 2 | half fixed (nice to have) | the three `GetAsync` calls in `ApiKeyFilterTests.cs` use `"/api/batches"`; the two `HttpRequestMessage`s at `CorsTests.cs:10` and `:25` still use `"api/batches"` |
+
+No new findings.
+
+Verdict: ready to ship (finding 2 is optional; the two remaining paths work)
+
+## Round 3 · 2026-12-07 · c48d50e
+
+Checks (the ship checks, run fresh on the branch): `dotnet build` ok (0 warnings) ·
+`dotnet test` 34 passed · `npm run lint` ok · `npm run typecheck` ok · `npm test -- --run` 22
+passed · `npm run build` ok.
+
+Earlier findings: 2 fixed. The "fix path" commit (`3136a9e`, rewritten after round 2) also
+changes `CorsTests.cs:10` and `:25` to `"/api/batches"`; every path in `api.Tests/Security/` now
+starts with `/`.
+
+No new findings.
+
+Verdict: ready to ship
