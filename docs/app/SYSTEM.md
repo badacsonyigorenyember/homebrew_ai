@@ -435,3 +435,5 @@ PROJECT.md changes this design makes (agreed 2026-10-31):
   inventory tools (F6.2, F6.5) move to M6, since M6 now comes after M7; a2-05 is blocked by a2-03
   too (its `localStorage` wrapper comes from the tabs); a2-01 and a2-05 no longer say "LAN only"
   (C2), and a2-05 revisits key encryption with Tauri in M8.
+- 2026-12-07 · a2-02: the web app calls the API through `openapi-fetch`, the sister library of
+  `openapi-typescript` (§4 API types), typed from the generated schema.
