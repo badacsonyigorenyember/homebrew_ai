@@ -1,6 +1,6 @@
 # a2-02 · Types generated from the API
 
-Stage: implementing
+Stage: review
 Branch: `a2-02-openapi-types`
 Milestone: M2 · Requirements: §4 API types ([SYSTEM.md](../SYSTEM.md))
 Blocked by: a2-01
