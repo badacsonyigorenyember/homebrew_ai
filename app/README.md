@@ -31,6 +31,29 @@ Replace `<POOLER_TENANT_ID>` with the value from the repo root's `.env`
 value. Without this key the API stops at start-up with an `InvalidOperationException`. The tests
 don't need it ([Run the API tests](#run-the-api-tests)).
 
+Also once per machine, give the API its key. Every request under `/api` must carry it in an
+`X-Api-Key` header, and the web page and the `.http` file send it from their own ignored files
+(below). Make a random one and store it, from the `app/` folder, in one terminal:
+
+```bash
+API_KEY=$(openssl rand -hex 32)
+```
+
+```bash
+dotnet user-secrets set --project api "App:ApiKey" "$API_KEY"
+```
+
+```bash
+printf 'VITE_API_KEY=%s\n' "$API_KEY" > web/.env.local
+```
+
+The last line gives the web page the same key ([Run the web app](#run-the-web-app)). In a new
+terminal, get the key back with
+`API_KEY=$(dotnet user-secrets list --project api | sed -n 's/^App:ApiKey = //p')`. Without
+`App:ApiKey`, or with a blank one, the API stops at start-up with
+`The API key 'App:ApiKey' is not set.` To change the key, run the three lines again and update
+`api/http-client.private.env.json` (below).
+
 Then, from the `app/` folder:
 
 ```bash
@@ -40,6 +63,12 @@ dotnet run --project api
 It uses the `http` profile in `api/Properties/launchSettings.json`: it listens on
 `http://localhost:5080` and runs in the `Development` environment. Wait for
 `Now listening on: http://localhost:5080` in the output.
+
+Every `/api` request below needs the header `X-Api-Key: <your key>`. Without it, or with a wrong
+key, the API answers `401` as problem details (`application/problem+json`, title
+`Missing or wrong API key`). The check is an endpoint filter on the `/api` route group
+(`api/Security/ApiKeyFilter.cs`), so every endpoint mapped into the group in `api/Program.cs`
+gets it; the OpenAPI document is outside the group and needs no key.
 
 | What                                | URL                                                                                                                                         |
 |-------------------------------------|---------------------------------------------------------------------------------------------------------------------------------------------|
@@ -73,8 +102,26 @@ from the process (`[{"key": "strike_l", "label": "Strike water", "value": 11.1, 
 and its `source` names where they came from (`mash.volumes.strike_l`, `boil.additions[0]`, or
 `chill` and `og` for the two steps that copy nothing from the process).
 
-Check it from a second terminal with `curl http://localhost:5080/api/health`, or open
-`api/HomebrewApp.http` in Rider and run its requests. Stop the API with Ctrl+C.
+Check it from a second terminal with `curl -H "X-Api-Key: $API_KEY" http://localhost:5080/api/health`,
+or open `api/HomebrewApp.http` in Rider and run its requests. Stop the API with Ctrl+C.
+
+The `.http` file sends `X-Api-Key: {{ApiKey}}`. Rider reads `ApiKey` from
+`api/http-client.private.env.json`, which `.gitignore` keeps out of git: a JSON object with one
+environment, `"dev"`, holding `"ApiKey"` and your key. Create it once per machine, then pick `dev`
+in the **Run with** list at the top of the `.http` file.
+
+**CORS.** A browser page from another origin may call the API only if its origin is in
+`App:AllowedOrigins` in `api/appsettings.json`: today `tauri://localhost` and
+`http://tauri.localhost`, the origins of the Tauri app (M8). The policy allows the
+`Content-Type` and `X-Api-Key` headers and any method. A preflight from another origin is
+answered `204` without `Access-Control-Allow-Origin`, so the browser stops there. The web page in
+development needs no entry, because it reaches the API through Vite's proxy
+([Run the web app](#run-the-web-app)). To check a preflight by hand:
+`curl -i -X OPTIONS -H 'Origin: tauri://localhost' -H 'Access-Control-Request-Method: POST' -H 'Access-Control-Request-Headers: content-type,x-api-key' http://localhost:5080/api/batches`
+answers with `Access-Control-Allow-Origin: tauri://localhost`.
+
+On a server, the same settings come from environment variables, with `__` for each `:`:
+`App__ApiKey`, and `App__AllowedOrigins__0`, `App__AllowedOrigins__1`, … for the origins.
 
 The `.http` file's "Create a batch" request writes a real batch to your stack's database, and
 the next batch number is the highest so far plus one. Delete trial batches afterwards, in psql as
@@ -107,6 +154,15 @@ uses no container.
 `Microsoft.Extensions.TimeProvider.Testing` package, stands still at 2026-12-05 14:00:00 UTC, so
 a test that ticks a step knows the exact time to expect (`factory.Clock.GetUtcNow()`). All API
 tests share it, and none moves it.
+
+The API under test gets a made-up key, `ApiFactory.TestApiKey`, and every client from
+`factory.CreateClient()` sends it (`ConfigureClient` in `ApiFactory`), so tests of other features
+never think about it. `factory.CreateClientWithoutApiKey()` gives a client without the header,
+for the key tests and for CORS preflights, which browsers send without custom headers. The key
+and CORS tests are in `api.Tests/Security/`; the CORS tests read the real
+`api/appsettings.json`. `response.AssertProblem(HttpStatusCode.…)`
+(`api.Tests/HttpResponseMessageExtensions.cs`) checks a status and `application/problem+json`
+together.
 
 ## Checks before every commit
 
@@ -143,6 +199,16 @@ npm run dev
 ```
 
 It serves the page at `http://localhost:5173` and updates it on save. Stop it with Ctrl+C.
+
+The page sends the API key from `web/.env.local` (a line `VITE_API_KEY=<your key>`; made in
+[Run the API](#run-the-api)). Vite reads that file when the dev server starts, so restart
+`npm run dev` after creating or changing it. Git ignores it (`*.local` in `web/.gitignore`).
+Every request to the API goes through `apiFetch` (`web/src/lib/apiFetch.ts`), which adds the
+`X-Api-Key` header; `web/src/vite-env.d.ts` declares `VITE_API_KEY`, and a misspelled name is a
+type error. With a missing or wrong key the API answers 401 and the badge shows "API down". The
+value is not hidden from the page's users: `npm run build` writes it into the JavaScript in
+`dist/assets/`. That is fine for a page that runs only on your own machines; the settings page
+(a2-05) replaces this file.
 
 The page asks the API for its health, so start the API too ([Run the API](#run-the-api)); the
 order doesn't matter. The dev server forwards every request whose path starts with `/api` to the
